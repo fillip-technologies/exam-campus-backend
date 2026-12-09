@@ -5,7 +5,7 @@
 
 */
 -- AlterTable
-ALTER TABLE `attempt` ADD COLUMN `correctedScore` DECIMAL(65, 30) NULL,
+ALTER TABLE `Attempt` ADD COLUMN `correctedScore` DECIMAL(65, 30) NULL,
     ADD COLUMN `currentSectionId` VARCHAR(191) NULL,
     ADD COLUMN `enrollmentId` VARCHAR(191) NULL,
     ADD COLUMN `evaluatedAt` DATETIME(3) NULL,
@@ -22,26 +22,26 @@ ALTER TABLE `attempt` ADD COLUMN `correctedScore` DECIMAL(65, 30) NULL,
     MODIFY `status` ENUM('NOT_STARTED', 'IN_PROGRESS', 'SUBMITTED', 'AUTO_SUBMITTED', 'EVALUATING', 'EVALUATED', 'RESULT_PUBLISHED', 'INVALIDATED', 'EXPIRED') NOT NULL DEFAULT 'IN_PROGRESS';
 
 -- AlterTable
-ALTER TABLE `attemptanswer` ADD COLUMN `isCorrect` BOOLEAN NULL,
+ALTER TABLE `AttemptAnswer` ADD COLUMN `isCorrect` BOOLEAN NULL,
     ADD COLUMN `marksAwarded` DECIMAL(65, 30) NULL,
     ADD COLUMN `revision` INTEGER NOT NULL DEFAULT 0,
     ADD COLUMN `updatedAt` DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
     ADD COLUMN `visitState` ENUM('NOT_VISITED', 'NOT_ANSWERED', 'ANSWERED', 'MARKED_REVIEW', 'ANSWERED_MARKED') NOT NULL DEFAULT 'NOT_VISITED';
 
 -- AlterTable
-ALTER TABLE `enrollment` ADD COLUMN `notes` VARCHAR(500) NULL,
+ALTER TABLE `Enrollment` ADD COLUMN `notes` VARCHAR(500) NULL,
     ADD COLUMN `source` ENUM('PURCHASE', 'ADMIN_GRANT', 'PROMO', 'FREE') NOT NULL DEFAULT 'PURCHASE',
     ADD COLUMN `subjectScope` JSON NULL;
 
 -- AlterTable
-ALTER TABLE `exampatternsection` ADD COLUMN `isOptional` BOOLEAN NOT NULL DEFAULT false,
+ALTER TABLE `ExamPatternSection` ADD COLUMN `isOptional` BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN `isQualifying` BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN `minQualifyingMarks` DECIMAL(65, 30) NULL,
     ADD COLUMN `negativeMarks` DECIMAL(65, 30) NOT NULL DEFAULT 0,
     ADD COLUMN `positiveMarks` DECIMAL(65, 30) NOT NULL DEFAULT 1;
 
 -- AlterTable
-ALTER TABLE `exampatternstage` ADD COLUMN `allowSectionSwitch` BOOLEAN NOT NULL DEFAULT true,
+ALTER TABLE `ExamPatternStage` ADD COLUMN `allowSectionSwitch` BOOLEAN NOT NULL DEFAULT true,
     ADD COLUMN `allowedLanguages` JSON NULL,
     ADD COLUMN `calculatorAllowed` BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN `instructions` TEXT NULL,
@@ -52,17 +52,17 @@ ALTER TABLE `exampatternstage` ADD COLUMN `allowSectionSwitch` BOOLEAN NOT NULL 
     ADD COLUMN `sectionLocking` BOOLEAN NOT NULL DEFAULT false;
 
 -- AlterTable
-ALTER TABLE `freetest` ADD COLUMN `attemptLimit` INTEGER NULL,
+ALTER TABLE `FreeTest` ADD COLUMN `attemptLimit` INTEGER NULL,
     ADD COLUMN `availableFrom` DATETIME(3) NULL,
     ADD COLUMN `availableUntil` DATETIME(3) NULL,
     ADD COLUMN `requireLogin` BOOLEAN NOT NULL DEFAULT true,
     ADD COLUMN `resultPolicy` ENUM('IMMEDIATE', 'SCHEDULED', 'MANUAL') NOT NULL DEFAULT 'IMMEDIATE';
 
 -- AlterTable
-ALTER TABLE `pass` ADD COLUMN `allExams` BOOLEAN NOT NULL DEFAULT false;
+ALTER TABLE `Pass` ADD COLUMN `allExams` BOOLEAN NOT NULL DEFAULT false;
 
 -- AlterTable
-ALTER TABLE `question` ADD COLUMN `acceptedAnswers` JSON NULL,
+ALTER TABLE `Question` ADD COLUMN `acceptedAnswers` JSON NULL,
     ADD COLUMN `answerKey` JSON NULL,
     ADD COLUMN `chapterId` VARCHAR(191) NULL,
     ADD COLUMN `code` VARCHAR(191) NULL,
@@ -90,10 +90,10 @@ ALTER TABLE `question` ADD COLUMN `acceptedAnswers` JSON NULL,
     MODIFY `type` ENUM('MCQ_SINGLE', 'MCQ_MULTI', 'NUMERIC', 'DESCRIPTIVE', 'FILL_BLANK', 'TRUE_FALSE', 'ASSERTION_REASON', 'MATCHING') NOT NULL DEFAULT 'MCQ_SINGLE';
 
 -- AlterTable
-ALTER TABLE `questionoption` ADD COLUMN `code` VARCHAR(191) NULL;
+ALTER TABLE `QuestionOption` ADD COLUMN `code` VARCHAR(191) NULL;
 
 -- AlterTable
-ALTER TABLE `test` ADD COLUMN `activeVersionId` VARCHAR(191) NULL,
+ALTER TABLE `Test` ADD COLUMN `activeVersionId` VARCHAR(191) NULL,
     ADD COLUMN `allowLanguageSwitch` BOOLEAN NOT NULL DEFAULT true,
     ADD COLUMN `allowSectionSwitch` BOOLEAN NOT NULL DEFAULT true,
     ADD COLUMN `attemptLimit` INTEGER NULL,
@@ -121,12 +121,12 @@ ALTER TABLE `test` ADD COLUMN `activeVersionId` VARCHAR(191) NULL,
     MODIFY `kind` ENUM('FULL_LENGTH', 'SECTIONAL', 'TOPIC', 'PYQ', 'CHAPTER', 'UNIT', 'FREE', 'SUBJECT', 'MINI_MOCK', 'DAILY_PRACTICE', 'WEEKLY', 'CUSTOM', 'TYPING') NOT NULL;
 
 -- AlterTable
-ALTER TABLE `testquestion` ADD COLUMN `graceMarks` DECIMAL(65, 30) NOT NULL DEFAULT 0,
+ALTER TABLE `TestQuestion` ADD COLUMN `graceMarks` DECIMAL(65, 30) NOT NULL DEFAULT 0,
     ADD COLUMN `isCancelled` BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN `isMandatory` BOOLEAN NOT NULL DEFAULT true;
 
 -- AlterTable
-ALTER TABLE `testsection` ADD COLUMN `instructions` TEXT NULL,
+ALTER TABLE `TestSection` ADD COLUMN `instructions` TEXT NULL,
     ADD COLUMN `isOptional` BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN `isQualifying` BOOLEAN NOT NULL DEFAULT false,
     ADD COLUMN `minQualifyingMarks` DECIMAL(65, 30) NULL,
@@ -135,7 +135,7 @@ ALTER TABLE `testsection` ADD COLUMN `instructions` TEXT NULL,
     ADD COLUMN `subjectId` VARCHAR(191) NULL;
 
 -- AlterTable
-ALTER TABLE `testseries` ADD COLUMN `defaultAttemptLimit` INTEGER NULL,
+ALTER TABLE `TestSeries` ADD COLUMN `defaultAttemptLimit` INTEGER NULL,
     ADD COLUMN `defaultResultPolicy` ENUM('IMMEDIATE', 'SCHEDULED', 'MANUAL') NOT NULL DEFAULT 'IMMEDIATE',
     ADD COLUMN `defaultSolutionPolicy` ENUM('IMMEDIATE', 'SCHEDULED', 'MANUAL') NOT NULL DEFAULT 'IMMEDIATE';
 
