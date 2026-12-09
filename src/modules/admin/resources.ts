@@ -437,6 +437,15 @@ export const resources: Resource[] = [
       negativeMarking: f.optStr(500),
       negativeMarkingShort: f.optStr(),
       notes: f.stringList(),
+      allowedLanguages: f.stringList(),
+      calculatorAllowed: f.bool(),
+      roughWorkAllowed: f.bool(),
+      sectionLocking: f.bool(),
+      allowSectionSwitch: f.bool(),
+      isTypingStage: f.bool(),
+      isDescriptiveStage: f.bool(),
+      qualifyingMarks: z.number().nonnegative().nullable().optional(),
+      instructions: f.optText(),
       sort: f.sort(),
     }),
   },
@@ -453,6 +462,11 @@ export const resources: Resource[] = [
       marks: f.optInt(),
       durationMinutes: f.optInt(),
       negativeMarking: f.optStr(),
+      positiveMarks: z.number().nonnegative().optional(),
+      negativeMarks: z.number().nonnegative().optional(),
+      isQualifying: f.bool(),
+      isOptional: f.bool(),
+      minQualifyingMarks: z.number().nonnegative().nullable().optional(),
       sort: f.sort(),
     }),
   },
@@ -575,7 +589,7 @@ export const resources: Resource[] = [
     sortable: true,
     search: ['title', 'slug'],
     filters: { status: f.status(), examId: f.id().optional(), classId: f.id().optional() },
-    listInclude: { exam: { select: { name: true } }, class: { select: { name: true } } },
+    listInclude: { exam: { select: { name: true } }, class: { select: { name: true } }, _count: { select: { tests: true } } },
     fields: z.object({
       slug: f.slug(),
       redirectUrl: f.optUrl(),
@@ -597,6 +611,9 @@ export const resources: Resource[] = [
       sectionalTests: f.int().optional(),
       topicTests: f.int().optional(),
       pyqTests: f.int().optional(),
+      defaultAttemptLimit: f.optInt(1, 1000),
+      defaultResultPolicy: z.enum(['IMMEDIATE', 'SCHEDULED', 'MANUAL']).optional(),
+      defaultSolutionPolicy: z.enum(['IMMEDIATE', 'SCHEDULED', 'MANUAL']).optional(),
       isPrimary: f.bool(),
       status: f.status(),
       sort: f.sort(),
@@ -622,7 +639,7 @@ export const resources: Resource[] = [
     sortable: true,
     search: ['title', 'slug'],
     filters: { status: f.status(), examId: f.id().optional(), classId: f.id().optional() },
-    listInclude: { exam: { select: { name: true } }, class: { select: { name: true } } },
+    listInclude: { exam: { select: { name: true } }, class: { select: { name: true } }, test: { select: { id: true, title: true, status: true } } },
     fields: z.object({
       slug: f.slug(),
       redirectUrl: f.optUrl(),
@@ -635,6 +652,11 @@ export const resources: Resource[] = [
       highlights: f.stringList(),
       featured: f.bool(),
       testId: f.optId(),
+      attemptLimit: f.optInt(1, 1000),
+      requireLogin: f.bool(),
+      availableFrom: f.optDateTime(),
+      availableUntil: f.optDateTime(),
+      resultPolicy: z.enum(['IMMEDIATE', 'SCHEDULED', 'MANUAL']).optional(),
       status: f.status(),
       sort: f.sort(),
       customFields: f.json(),
@@ -703,6 +725,8 @@ export const resources: Resource[] = [
     model: 'pass',
     entityType: 'pass',
     write: 'ADMIN',
+    include: { entitlements: true },
+    relationKeys: ['entitlementSeriesIds', 'entitlementExamIds', 'entitlementCategoryIds', 'entitlementSubjectIds'],
     fields: z.object({
       slug: f.slug(),
       redirectUrl: f.optUrl(),
@@ -711,9 +735,44 @@ export const resources: Resource[] = [
       price: f.int(0, 1_000_000),
       mrp: f.int(0, 1_000_000),
       benefits: f.stringList(),
+      allExams: f.bool(),
       active: f.bool(),
       customFields: f.json(),
+      entitlementSeriesIds: z.array(f.id()).max(500).optional(),
+      entitlementExamIds: z.array(f.id()).max(500).optional(),
+      entitlementCategoryIds: z.array(f.id()).max(100).optional(),
+      entitlementSubjectIds: z.array(f.id()).max(200).optional(),
     }),
+    present: (row) => {
+      const { entitlements, ...rest } = row as RowData & {
+        entitlements?: { seriesId: string | null; examId: string | null; categoryId: string | null; subjectId: string | null }[]
+      }
+      if (!entitlements) return rest
+      return {
+        ...rest,
+        entitlementSeriesIds: entitlements.map((e) => e.seriesId).filter(Boolean),
+        entitlementExamIds: entitlements.map((e) => e.examId).filter(Boolean),
+        entitlementCategoryIds: entitlements.map((e) => e.categoryId).filter(Boolean),
+        entitlementSubjectIds: entitlements.map((e) => e.subjectId).filter(Boolean),
+      }
+    },
+    afterWrite: async (tx, row, input) => {
+      const hasAny =
+        input.entitlementSeriesIds !== undefined ||
+        input.entitlementExamIds !== undefined ||
+        input.entitlementCategoryIds !== undefined ||
+        input.entitlementSubjectIds !== undefined
+      if (!hasAny && !row.allExams) return
+      await tx.passEntitlement.deleteMany({ where: { passId: row.id } })
+      if (row.allExams) return
+      const rows = [
+        ...stringArray(input.entitlementSeriesIds).map((seriesId) => ({ passId: row.id, seriesId })),
+        ...stringArray(input.entitlementExamIds).map((examId) => ({ passId: row.id, examId })),
+        ...stringArray(input.entitlementCategoryIds).map((categoryId) => ({ passId: row.id, categoryId })),
+        ...stringArray(input.entitlementSubjectIds).map((subjectId) => ({ passId: row.id, subjectId })),
+      ]
+      if (rows.length > 0) await tx.passEntitlement.createMany({ data: rows })
+    },
     rules: priceRule,
   },
   {

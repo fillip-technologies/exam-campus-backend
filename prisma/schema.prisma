@@ -176,6 +176,12 @@ enum TestKind {
   CHAPTER
   UNIT
   FREE
+  SUBJECT
+  MINI_MOCK
+  DAILY_PRACTICE
+  WEEKLY
+  CUSTOM
+  TYPING
 }
 
 enum QuestionType {
@@ -183,12 +189,82 @@ enum QuestionType {
   MCQ_MULTI
   NUMERIC
   DESCRIPTIVE
+  FILL_BLANK
+  TRUE_FALSE
+  ASSERTION_REASON
+  MATCHING
 }
 
 enum AttemptStatus {
+  NOT_STARTED
   IN_PROGRESS
   SUBMITTED
+  AUTO_SUBMITTED
+  EVALUATING
+  EVALUATED
+  RESULT_PUBLISHED
+  INVALIDATED
   EXPIRED
+}
+
+enum EnrollmentSource {
+  PURCHASE
+  ADMIN_GRANT
+  PROMO
+  FREE
+}
+
+enum TestGenerationMode {
+  FIXED
+  RANDOM
+}
+
+enum ReleasePolicy {
+  IMMEDIATE
+  SCHEDULED
+  MANUAL
+}
+
+enum RankingPolicy {
+  NONE
+  FIRST_ATTEMPT
+  BEST_ATTEMPT
+}
+
+enum QuestionStatus {
+  DRAFT
+  REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum AttemptVisitState {
+  NOT_VISITED
+  NOT_ANSWERED
+  ANSWERED
+  MARKED_REVIEW
+  ANSWERED_MARKED
+}
+
+enum ManualEvalStatus {
+  PENDING
+  IN_REVIEW
+  EVALUATED
+  RE_EVALUATED
+}
+
+enum QuestionReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum TypingKeyboardLayout {
+  QWERTY
+  INSCRIPT
+  REMINGTON_GAIL
 }
 
 // =====================================================================
@@ -412,8 +488,9 @@ model ExamCategory {
   showInHomeGrid        Boolean @default(true) // "Popular Exams" cards
   showInFreeTestFilter  Boolean @default(false)
 
-  exams     Exam[]
-  heroLinks HeroCategoryLink[]
+  exams            Exam[]
+  heroLinks        HeroCategoryLink[]
+  passEntitlements PassEntitlement[]
 }
 
 /// "Classes 6-8", "Classes 9-10", "Classes 11-12" (stage labels of academic classes).
@@ -510,6 +587,10 @@ model Exam {
   faculty             Faculty[]
   relatedTo           ExamRelation[]           @relation("RelatedFrom")
   relatedFrom         ExamRelation[]           @relation("RelatedTo")
+  tests               Test[]
+  questionLinks       QuestionExamMap[]
+  examSubjects        ExamSubjectMap[]
+  passEntitlements    PassEntitlement[]
 
   @@index([categoryId, menuSort])
   @@index([orgId])
@@ -595,6 +676,15 @@ model ExamPatternStage {
   negativeMarking      String? @db.VarChar(500)
   negativeMarkingShort String?
   notes                Json? // string[]
+  allowedLanguages     Json? // string[]: ["en", "hi"]
+  calculatorAllowed    Boolean @default(false)
+  roughWorkAllowed     Boolean @default(true)
+  sectionLocking       Boolean @default(false)
+  allowSectionSwitch   Boolean @default(true)
+  isTypingStage        Boolean @default(false)
+  isDescriptiveStage   Boolean @default(false)
+  qualifyingMarks      Decimal?
+  instructions         String? @db.Text
   sort                 Int     @default(0)
 
   exam     Exam                 @relation(fields: [examId], references: [id], onDelete: Cascade)
@@ -604,14 +694,19 @@ model ExamPatternStage {
 }
 
 model ExamPatternSection {
-  id              String  @id @default(cuid())
-  stageId         String
-  name            String
-  questions       Int?
-  marks           Int?
-  durationMinutes Int?
-  negativeMarking String?
-  sort            Int     @default(0)
+  id                 String   @id @default(cuid())
+  stageId            String
+  name               String
+  questions          Int?
+  marks              Int?
+  durationMinutes    Int?
+  negativeMarking    String?
+  positiveMarks      Decimal  @default(1)
+  negativeMarks      Decimal  @default(0)
+  isQualifying       Boolean  @default(false)
+  isOptional         Boolean  @default(false)
+  minQualifyingMarks Decimal?
+  sort               Int      @default(0)
 
   stage ExamPatternStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
 
@@ -782,21 +877,25 @@ model TestSeries {
   sectionalTests  Int           @default(0)
   topicTests      Int           @default(0)
   pyqTests        Int           @default(0)
-  isPrimary       Boolean       @default(false)
-  status          PublishStatus @default(DRAFT)
-  sort            Int           @default(0)
-  createdAt       DateTime      @default(now())
-  updatedAt       DateTime      @updatedAt
+  isPrimary             Boolean       @default(false)
+  status                PublishStatus @default(DRAFT)
+  defaultAttemptLimit   Int?
+  defaultResultPolicy   ReleasePolicy @default(IMMEDIATE)
+  defaultSolutionPolicy ReleasePolicy @default(IMMEDIATE)
+  sort                  Int           @default(0)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
 
   // Deleting an exam/class cascades here; a series that has orders blocks that (Order.series is Restrict),
   // so sold products are archived, never deleted.
-  exam        Exam?           @relation(fields: [examId], references: [id], onDelete: Cascade)
-  class       AcademicClass?  @relation(fields: [classId], references: [id], onDelete: Cascade)
-  coupons     CouponSeries[]
-  tabItems    SeriesTabItem[]
-  tests       Test[]
-  orders      Order[]
-  enrollments Enrollment[]
+  exam             Exam?             @relation(fields: [examId], references: [id], onDelete: Cascade)
+  class            AcademicClass?    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  coupons          CouponSeries[]
+  tabItems         SeriesTabItem[]
+  tests            Test[]
+  orders           Order[]
+  enrollments      Enrollment[]
+  passEntitlements PassEntitlement[]
 
   @@index([examId, sort])
   @@index([classId, sort])
@@ -904,6 +1003,11 @@ model FreeTest {
   highlights      Json? // string[]: bullets in the featured card
   featured        Boolean       @default(false)
   testId          String? // the real test (Phase 3); null = start button shows "coming soon"
+  attemptLimit    Int?
+  requireLogin    Boolean       @default(true)
+  availableFrom   DateTime?
+  availableUntil  DateTime?
+  resultPolicy    ReleasePolicy @default(IMMEDIATE)
   status          PublishStatus @default(DRAFT)
   sort            Int           @default(0)
 
@@ -929,10 +1033,12 @@ model Pass {
   price          Int // rupees
   mrp            Int // rupees
   benefits       Json? // string[]
+  allExams       Boolean @default(false)
   active         Boolean @default(true)
 
-  orders      Order[]
-  enrollments Enrollment[]
+  orders       Order[]
+  enrollments  Enrollment[]
+  entitlements PassEntitlement[]
 }
 
 // =====================================================================
@@ -1086,10 +1192,16 @@ model User {
   createdAt        DateTime  @default(now())
   updatedAt        DateTime  @updatedAt
 
-  sessions    Session[]
-  orders      Order[]
-  enrollments Enrollment[]
-  attempts    Attempt[]
+  sessions          Session[]
+  orders            Order[]
+  enrollments       Enrollment[]
+  attempts          Attempt[]
+  bookmarks         QuestionBookmark[]
+  questionReports   QuestionReport[]
+  typingAttempts    TypingAttempt[]
+  notifications     Notification[]
+  manualEvaluations ManualEvaluation[]
+  importBatches     QuestionImportBatch[]
 
   @@index([role])
 }
@@ -1248,21 +1360,25 @@ model WebhookEvent {
 /// What a student can access (created when an order is PAID, or manually by an admin).
 /// Exactly one of seriesId / passId (CHECK constraint). One enrollment per order (orderId unique).
 model Enrollment {
-  id          String      @id @default(cuid())
-  userId      String
-  productType ProductType
-  seriesId    String?
-  passId      String?
-  orderId     String?     @unique
-  startsAt    DateTime    @default(now())
-  expiresAt   DateTime
-  revokedAt   DateTime?
-  grantedById String? // admin who granted it manually
+  id           String           @id @default(cuid())
+  userId       String
+  productType  ProductType
+  seriesId     String?
+  passId       String?
+  orderId      String?          @unique
+  source       EnrollmentSource @default(PURCHASE)
+  notes        String?          @db.VarChar(500)
+  subjectScope Json? // optional string[] of permitted Subject ids
+  startsAt     DateTime         @default(now())
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  grantedById  String? // admin who granted it manually
 
-  user   User        @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  series TestSeries? @relation(fields: [seriesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  pass   Pass?       @relation(fields: [passId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  order  Order?      @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user     User        @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  series   TestSeries? @relation(fields: [seriesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  pass     Pass?       @relation(fields: [passId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  order    Order?      @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  attempts Attempt[]
 
   @@index([userId, expiresAt])
   @@index([seriesId])
@@ -1270,68 +1386,283 @@ model Enrollment {
 }
 
 // =====================================================================
-// 9. TEST ENGINE (Phase 3: makes "Start test" and "My Tests" real)
+// 9. TEST ENGINE & NORMALIZED CURRICULUM (CBT)
 // =====================================================================
 
-model Test {
-  id              String        @id @default(cuid())
-  seriesId        String?
-  title           String        @db.VarChar(500)
-  kind            TestKind
-  language        Json? // string[]: ["Hindi","English"]
-  durationMinutes Int
-  totalMarks      Int
-  instructions    String?       @db.Text
-  isFree          Boolean       @default(false)
-  status          PublishStatus @default(DRAFT)
-  sort            Int           @default(0)
-  createdAt       DateTime      @default(now())
+model Subject {
+  id          String  @id @default(cuid())
+  slug        String  @unique
+  name        String
+  description String? @db.Text
+  sort        Int     @default(0)
+  active      Boolean @default(true)
 
-  series    TestSeries?         @relation(fields: [seriesId], references: [id], onDelete: SetNull)
-  sections  TestSection[]
-  questions TestQuestion[]
-  attempts  Attempt[]
-  papers    PreviousYearPaper[]
-  freeTests FreeTest[]
-
-  @@index([seriesId, sort])
+  chapters         Chapter[]
+  testSections     TestSection[]
+  questions        Question[]
+  examMaps         ExamSubjectMap[]
+  passEntitlements PassEntitlement[]
 }
 
-model TestSection {
-  id              String @id @default(cuid())
-  testId          String
-  name            String // "Quantitative Aptitude"
-  durationMinutes Int?
-  sort            Int    @default(0)
+model Chapter {
+  id        String  @id @default(cuid())
+  subjectId String
+  slug      String
+  name      String
+  sort      Int     @default(0)
+  active    Boolean @default(true)
 
-  test      Test           @relation(fields: [testId], references: [id], onDelete: Cascade)
-  questions TestQuestion[]
+  subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  topics    Topic[]
+  questions Question[]
 
+  @@unique([subjectId, slug])
+  @@index([subjectId, sort])
+}
+
+model Topic {
+  id        String  @id @default(cuid())
+  chapterId String
+  slug      String
+  name      String
+  sort      Int     @default(0)
+  active    Boolean @default(true)
+
+  chapter   Chapter    @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  subtopics Subtopic[]
+  questions Question[]
+
+  @@unique([chapterId, slug])
+  @@index([chapterId, sort])
+}
+
+model Subtopic {
+  id      String  @id @default(cuid())
+  topicId String
+  slug    String
+  name    String
+  sort    Int     @default(0)
+  active  Boolean @default(true)
+
+  topic     Topic      @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  questions Question[]
+
+  @@unique([topicId, slug])
+  @@index([topicId, sort])
+}
+
+model ExamSubjectMap {
+  examId    String
+  subjectId String
+  stageName String?
+  sort      Int     @default(0)
+
+  exam    Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@id([examId, subjectId])
+  @@index([subjectId])
+}
+
+model PassEntitlement {
+  id         String  @id @default(cuid())
+  passId     String
+  examId     String?
+  categoryId String?
+  seriesId   String?
+  subjectId  String?
+
+  pass     Pass          @relation(fields: [passId], references: [id], onDelete: Cascade)
+  exam     Exam?         @relation(fields: [examId], references: [id], onDelete: Cascade)
+  category ExamCategory? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  series   TestSeries?   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  subject  Subject?      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+
+  @@index([passId])
+  @@index([examId])
+  @@index([categoryId])
+  @@index([seriesId])
+  @@index([subjectId])
+}
+
+model QuestionPassage {
+  id        String   @id @default(cuid())
+  title     String?  @db.VarChar(500)
+  content   Json // MultilingualContent JSON
+  mediaIds  Json? // string[] of MediaAsset ids
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  questions Question[]
+}
+
+model Test {
+  id                  String             @id @default(cuid())
+  seriesId            String?
+  examId              String?
+  stageName           String?
+  title               String             @db.VarChar(500)
+  kind                TestKind
+  difficulty          String?
+  language            Json? // string[]: ["hi","en"]
+  durationMinutes     Int
+  totalMarks          Int
+  instructions        String?            @db.Text
+  isFree              Boolean            @default(false)
+  generationMode      TestGenerationMode @default(FIXED)
+  randomRules         Json? // randomSectionRule[]
+  attemptLimit        Int?
+  availableFrom       DateTime?
+  availableUntil      DateTime?
+  resultPolicy        ReleasePolicy      @default(IMMEDIATE)
+  resultReleaseAt     DateTime?
+  solutionPolicy      ReleasePolicy      @default(IMMEDIATE)
+  solutionReleaseAt   DateTime?
+  rankingPolicy       RankingPolicy      @default(NONE)
+  shuffleQuestions    Boolean            @default(false)
+  shuffleOptions      Boolean            @default(false)
+  allowLanguageSwitch Boolean            @default(true)
+  calculatorAllowed   Boolean            @default(false)
+  roughWorkAllowed    Boolean            @default(true)
+  sectionLocking      Boolean            @default(false)
+  allowSectionSwitch  Boolean            @default(true)
+  integrityConfig     Json?
+  typingConfig        Json?
+  activeVersionId     String?
+  status              PublishStatus      @default(DRAFT)
+  sort                Int                @default(0)
+  publishedAt         DateTime?
+  createdAt           DateTime           @default(now())
+  updatedAt           DateTime           @default(now()) @updatedAt
+
+  series         TestSeries?         @relation(fields: [seriesId], references: [id], onDelete: SetNull)
+  exam           Exam?               @relation(fields: [examId], references: [id], onDelete: SetNull)
+  sections       TestSection[]
+  questions      TestQuestion[]
+  versions       TestVersion[]
+  attempts       Attempt[]
+  papers         PreviousYearPaper[]
+  freeTests      FreeTest[]
+  typingPassages TypingPassage[]
+  typingAttempts TypingAttempt[]
+
+  @@index([seriesId, sort])
+  @@index([examId, status])
+}
+
+model TestVersion {
+  id                String   @id @default(cuid())
+  testId            String
+  versionNumber     Int
+  configSnapshot    Json
+  sectionsSnapshot  Json
+  questionsSnapshot Json
+  publishedById     String?
+  createdAt         DateTime @default(now())
+
+  test     Test      @relation(fields: [testId], references: [id], onDelete: Cascade)
+  attempts Attempt[]
+
+  @@unique([testId, versionNumber])
   @@index([testId])
 }
 
-/// Reusable question bank. Text is bilingual: body = {"en": "...", "hi": "..."} (rich text / image refs allowed).
-model Question {
-  id            String       @id @default(cuid())
-  type          QuestionType @default(MCQ_SINGLE)
-  body          Json
-  explanation   Json?
-  subject       String?
-  topic         String?
-  difficulty    Int? // 1-5
-  numericAnswer Decimal?
-  createdAt     DateTime     @default(now())
+model TestSection {
+  id                 String   @id @default(cuid())
+  testId             String
+  subjectId          String?
+  name               String // "Quantitative Aptitude"
+  durationMinutes    Int?
+  positiveMarks      Decimal  @default(1)
+  negativeMarks      Decimal  @default(0)
+  isQualifying       Boolean  @default(false)
+  isOptional         Boolean  @default(false)
+  minQualifyingMarks Decimal?
+  instructions       String?  @db.Text
+  sort               Int      @default(0)
 
-  options QuestionOption[]
-  inTests TestQuestion[]
-  answers AttemptAnswer[]
+  test      Test           @relation(fields: [testId], references: [id], onDelete: Cascade)
+  subject   Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  questions TestQuestion[]
+
+  @@index([testId])
+  @@index([subjectId])
+}
+
+/// Reusable question bank. body/explanation support legacy {"en","hi"} and schemaVersion:1 MultilingualContent JSON.
+model Question {
+  id                   String         @id @default(cuid())
+  code                 String?        @unique
+  contentHash          String?
+  type                 QuestionType   @default(MCQ_SINGLE)
+  body                 Json
+  explanation          Json?
+  subject              String?
+  topic                String?
+  stageName            String?
+  subjectId            String?
+  chapterId            String?
+  topicId              String?
+  subtopicId           String?
+  passageId            String?
+  difficulty           Int? // 1-5
+  numericAnswer        Decimal?
+  numericMin           Decimal?
+  numericMax           Decimal?
+  numericTolerance     Decimal?
+  acceptedAnswers      Json? // fillBlankConfig
+  answerKey            Json? // matching pairs / structured answer key
+  rubric               Json? // descriptiveRubric
+  defaultMarks         Decimal        @default(1)
+  defaultNegativeMarks Decimal        @default(0)
+  source               String?
+  previousYear         Int?
+  examDate             DateTime?      @db.Date
+  shift                String?
+  tags                 Json? // string[]
+  status               QuestionStatus @default(DRAFT)
+  createdById          String?
+  updatedById          String?
+  createdAt            DateTime       @default(now())
+  updatedAt            DateTime       @default(now()) @updatedAt
+
+  subjectRef        Subject?           @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  chapterRef        Chapter?           @relation(fields: [chapterId], references: [id], onDelete: SetNull)
+  topicRef          Topic?             @relation(fields: [topicId], references: [id], onDelete: SetNull)
+  subtopicRef       Subtopic?          @relation(fields: [subtopicId], references: [id], onDelete: SetNull)
+  passage           QuestionPassage?   @relation(fields: [passageId], references: [id], onDelete: SetNull)
+  options           QuestionOption[]
+  examMaps          QuestionExamMap[]
+  inTests           TestQuestion[]
+  answers           AttemptAnswer[]
+  attemptQuestions  AttemptQuestion[]
+  bookmarks         QuestionBookmark[]
+  reports           QuestionReport[]
+  manualEvaluations ManualEvaluation[]
 
   @@index([subject, topic])
+  @@index([contentHash])
+  @@index([subjectId, chapterId, topicId])
+  @@index([status, difficulty])
+  @@index([passageId])
+}
+
+model QuestionExamMap {
+  questionId String
+  examId     String
+  stageName  String?
+
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  exam     Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@id([questionId, examId])
+  @@index([examId])
 }
 
 model QuestionOption {
   id         String  @id @default(cuid())
   questionId String
+  code       String? // stable key ("A", "B", ...) across translations
   body       Json
   isCorrect  Boolean @default(false)
   sort       Int     @default(0)
@@ -1347,6 +1678,9 @@ model TestQuestion {
   sectionId     String?
   marks         Decimal @default(1)
   negativeMarks Decimal @default(0)
+  isMandatory   Boolean @default(true)
+  isCancelled   Boolean @default(false)
+  graceMarks    Decimal @default(0)
   sort          Int     @default(0)
 
   test     Test         @relation(fields: [testId], references: [id], onDelete: Cascade)
@@ -1359,35 +1693,248 @@ model TestQuestion {
 }
 
 model Attempt {
-  id          String        @id @default(cuid())
-  userId      String
-  testId      String
-  status      AttemptStatus @default(IN_PROGRESS)
-  startedAt   DateTime      @default(now())
-  submittedAt DateTime?
-  score       Decimal?
-  summary     Json? // accuracy, rank, section-wise scores (computed on submit)
+  id                 String        @id @default(cuid())
+  userId             String
+  testId             String
+  testVersionId      String?
+  enrollmentId       String?
+  language           String        @default("en")
+  status             AttemptStatus @default(IN_PROGRESS)
+  startedAt          DateTime      @default(now())
+  expiresAt          DateTime?
+  lastActivityAt     DateTime      @default(now())
+  currentSectionId   String?
+  submittedAt        DateTime?
+  evaluatedAt        DateTime?
+  resultPublishedAt  DateTime?
+  score              Decimal?
+  rawScore           Decimal?
+  correctedScore     Decimal?
+  maxScore           Decimal?
+  rank               Int?
+  percentile         Decimal?
+  invalidationReason String?       @db.VarChar(500)
+  summary            Json? // accuracy, rank, section-wise scores (computed on submit)
 
-  user    User            @relation(fields: [userId], references: [id])
-  test    Test            @relation(fields: [testId], references: [id])
-  answers AttemptAnswer[]
+  user              User                    @relation(fields: [userId], references: [id])
+  test              Test                    @relation(fields: [testId], references: [id])
+  testVersion       TestVersion?            @relation(fields: [testVersionId], references: [id], onDelete: SetNull)
+  enrollment        Enrollment?             @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+  answers           AttemptAnswer[]
+  questions         AttemptQuestion[]
+  sections          AttemptSection[]
+  integrityEvents   AttemptIntegrityEvent[]
+  manualEvaluations ManualEvaluation[]
 
   @@index([userId, testId])
   @@index([testId])
+  @@index([testVersionId, status])
+  @@index([enrollmentId])
+  @@index([expiresAt, status])
+}
+
+model AttemptQuestion {
+  id                String  @id @default(cuid())
+  attemptId         String
+  questionId        String
+  sectionKey        String?
+  order             Int
+  marks             Decimal @default(1)
+  negativeMarks     Decimal @default(0)
+  isMandatory       Boolean @default(true)
+  questionSnapshot  Json // frozen bilingual question + shuffled options (no answer keys)
+  answerKeySnapshot Json // frozen correct option ids / numeric / matching key (server-only)
+
+  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id])
+
+  @@unique([attemptId, questionId])
+  @@index([attemptId, order])
+  @@index([questionId])
+}
+
+model AttemptSection {
+  id              String    @id @default(cuid())
+  attemptId       String
+  sectionKey      String
+  title           String
+  durationMinutes Int?
+  startedAt       DateTime?
+  expiresAt       DateTime?
+  submittedAt     DateTime?
+  isLocked        Boolean   @default(false)
+  sort            Int       @default(0)
+
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@unique([attemptId, sectionKey])
+  @@index([attemptId, sort])
 }
 
 model AttemptAnswer {
   attemptId    String
   questionId   String
-  selected     Json? // option ids / number / text
-  markedReview Boolean @default(false)
-  timeSpentSec Int     @default(0)
+  selected     Json? // option ids / number / text / matching pairs
+  visitState   AttemptVisitState @default(NOT_VISITED)
+  markedReview Boolean           @default(false)
+  timeSpentSec Int               @default(0)
+  revision     Int               @default(0)
+  marksAwarded Decimal?
+  isCorrect    Boolean?
+  updatedAt    DateTime          @default(now()) @updatedAt
 
   attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
   question Question @relation(fields: [questionId], references: [id])
 
   @@id([attemptId, questionId])
   @@index([questionId])
+}
+
+model AttemptIntegrityEvent {
+  id        String   @id @default(cuid())
+  attemptId String
+  eventType String // FULLSCREEN_EXIT | TAB_SWITCH | WINDOW_BLUR | COPY_PASTE
+  metadata  Json?
+  createdAt DateTime @default(now())
+
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+
+  @@index([attemptId, createdAt])
+}
+
+model ManualEvaluation {
+  id           String           @id @default(cuid())
+  attemptId    String
+  questionId   String
+  evaluatorId  String?
+  maxMarks     Decimal
+  marksAwarded Decimal?
+  remarks      String?          @db.Text
+  status       ManualEvalStatus @default(PENDING)
+  evaluatedAt  DateTime?
+  updatedAt    DateTime         @updatedAt
+
+  attempt   Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  question  Question @relation(fields: [questionId], references: [id])
+  evaluator User?    @relation(fields: [evaluatorId], references: [id], onDelete: SetNull)
+
+  @@unique([attemptId, questionId])
+  @@index([status, evaluatorId])
+}
+
+model TypingPassage {
+  id                String               @id @default(cuid())
+  testId            String?
+  title             String               @db.VarChar(500)
+  language          String               @default("en") // "en" | "hi"
+  keyboardLayout    TypingKeyboardLayout @default(QWERTY)
+  passageText       String               @db.MediumText
+  durationSeconds   Int                  @default(600)
+  minWordCount      Int                  @default(0)
+  qualifyingNetWpm  Decimal              @default(0)
+  allowBackspace    Boolean              @default(true)
+  allowCopyPaste    Boolean              @default(false)
+  allowAutocomplete Boolean              @default(false)
+  active            Boolean              @default(true)
+  createdAt         DateTime             @default(now())
+  updatedAt         DateTime             @updatedAt
+
+  test     Test?           @relation(fields: [testId], references: [id], onDelete: SetNull)
+  attempts TypingAttempt[]
+
+  @@index([testId])
+  @@index([language, active])
+}
+
+model TypingAttempt {
+  id              String   @id @default(cuid())
+  userId          String
+  testId          String?
+  passageId       String
+  typedText       String   @db.MediumText
+  durationSeconds Int
+  keystrokes      Int
+  correctWords    Int
+  incorrectWords  Int
+  missingWords    Int
+  extraWords      Int
+  grossWpm        Decimal
+  netWpm          Decimal
+  accuracy        Decimal
+  errorPercent    Decimal
+  qualified       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  test    Test?         @relation(fields: [testId], references: [id], onDelete: SetNull)
+  passage TypingPassage @relation(fields: [passageId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([testId])
+}
+
+model QuestionBookmark {
+  id         String   @id @default(cuid())
+  userId     String
+  questionId String
+  note       String?  @db.VarChar(500)
+  createdAt  DateTime @default(now())
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, questionId])
+  @@index([questionId])
+}
+
+model QuestionReport {
+  id           String               @id @default(cuid())
+  userId       String
+  questionId   String
+  attemptId    String?
+  reason       String               @db.VarChar(191)
+  details      String?              @db.Text
+  status       QuestionReportStatus @default(OPEN)
+  resolvedById String?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt])
+  @@index([questionId])
+}
+
+model QuestionImportBatch {
+  id           String   @id @default(cuid())
+  uploadedById String?
+  filename     String   @db.VarChar(500)
+  format       String   @db.VarChar(20) // xlsx | csv
+  totalRows    Int
+  successRows  Int      @default(0)
+  failedRows   Int      @default(0)
+  errors       Json?
+  createdAt    DateTime @default(now())
+
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+
+  @@index([uploadedById, createdAt])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  type      String    @db.VarChar(64)
+  title     String    @db.VarChar(500)
+  body      String    @db.Text
+  linkUrl   String?   @db.Text
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt, createdAt])
 }
 
 // =====================================================================

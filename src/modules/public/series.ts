@@ -5,6 +5,7 @@ import { enrollTarget, examTarget } from '../../lib/links.js'
 import { type CouponPicker, loadCoupons } from '../../lib/coupons.js'
 
 export const cardInclude = {
+  tests: { where: { status: 'PUBLISHED' }, select: { kind: true, isFree: true } },
   exam: {
     select: {
       slug: true,
@@ -19,16 +20,44 @@ export const cardInclude = {
 
 type CardRow = Prisma.TestSeriesGetPayload<{ include: typeof cardInclude }>
 
+export function computeLiveSeriesCounts(s: {
+  totalTests: number
+  fullLengthTests: number
+  sectionalTests: number
+  topicTests: number
+  pyqTests: number
+  tests?: { kind: string; isFree: boolean }[]
+}) {
+  const pub = s.tests ?? []
+  if (pub.length === 0) {
+    return {
+      totalTests: s.totalTests,
+      fullLengthTests: s.fullLengthTests,
+      sectionalTests: s.sectionalTests,
+      topicTests: s.topicTests,
+      pyqTests: s.pyqTests,
+    }
+  }
+  return {
+    totalTests: pub.length,
+    fullLengthTests: pub.filter((t) => t.kind === 'FULL_LENGTH').length,
+    sectionalTests: pub.filter((t) => t.kind === 'SECTIONAL' || t.kind === 'SUBJECT').length,
+    topicTests: pub.filter((t) => ['TOPIC', 'CHAPTER', 'UNIT', 'DAILY_PRACTICE', 'WEEKLY', 'CUSTOM'].includes(t.kind)).length,
+    pyqTests: pub.filter((t) => t.kind === 'PYQ').length,
+  }
+}
+
 /**
  * Home / explorer card, in the shape the frontend's CourseCard reads today (data/testSeries.js),
  * plus hrefs and counts the card used to compute from other static files.
  */
 export function seriesCard(s: CardRow, coupons?: CouponPicker) {
+  const counts = computeLiveSeriesCounts(s)
   const features = [
-    { icon: 'ClipboardCheck', value: s.fullLengthTests, label: 'Full-length Mocks' },
-    { icon: 'LayoutList', value: s.sectionalTests, label: 'Sectional Tests' },
-    { icon: 'ListChecks', value: s.topicTests, label: 'Topic-wise Tests' },
-    { icon: 'History', value: s.pyqTests, label: 'Previous Year Papers' },
+    { icon: 'ClipboardCheck', value: counts.fullLengthTests, label: 'Full-length Mocks' },
+    { icon: 'LayoutList', value: counts.sectionalTests, label: 'Sectional Tests' },
+    { icon: 'ListChecks', value: counts.topicTests, label: 'Topic-wise Tests' },
+    { icon: 'History', value: counts.pyqTests, label: 'Previous Year Papers' },
   ].filter((f) => f.value > 0)
   return {
     slug: s.slug,
@@ -50,7 +79,7 @@ export function seriesCard(s: CardRow, coupons?: CouponPicker) {
     offer: s.offerLabel,
     coupon: coupons?.forSeries(s.id, s.price) ?? null,
     image: s.posterUrl,
-    totalTests: s.totalTests || features.reduce((n, f) => n + f.value, 0),
+    totalTests: counts.totalTests || features.reduce((n, f) => n + f.value, 0),
     features,
     freeTests: s.exam?.freeTests.length ?? 0,
     href: enrollTarget(s),

@@ -4,11 +4,13 @@ import { isoDate, list, strings, validityLabel } from '../../lib/format.js'
 import { type CouponPicker, loadCoupons } from '../../lib/coupons.js'
 import { classTarget, enrollTarget, freeTestTarget, LinkResolver, pageRedirect } from '../../lib/links.js'
 import { menuExam, menuExamSelect } from './layout.js'
+import { computeLiveSeriesCounts } from './series.js'
 
 const bySort = { orderBy: { sort: 'asc' as const } }
 const publishedSeries = {
   where: { status: 'PUBLISHED' as const },
   orderBy: [{ isPrimary: 'desc' as const }, { sort: 'asc' as const }],
+  include: { tests: { where: { status: 'PUBLISHED' as const }, select: { kind: true, isFree: true } } },
 }
 
 /** A slug that no longer exists but was renamed: the caller answers 404 with `redirect` so the frontend can navigate. */
@@ -18,31 +20,34 @@ export async function findRedirect(db: Db, entityType: string, slug: string) {
 }
 
 /** Hub series in the shape of data/exams/sbiPo.js testSeries[]. */
-const hubSeries = (s: Prisma.TestSeriesGetPayload<object>, coupons?: CouponPicker) => ({
-  id: s.slug,
-  slug: s.slug,
-  image: s.posterUrl,
-  title: s.title,
-  subtitle: s.subtitle,
-  totalTests: s.totalTests,
-  fullLengthTests: s.fullLengthTests,
-  sectionalTests: s.sectionalTests,
-  practiceTests: s.topicTests,
-  pyqTests: s.pyqTests,
-  stats: list<{ label: string; value: string | number }>(s.extraStats),
-  languages: strings(s.languages),
-  validity: validityLabel(s.validityMonths),
-  price: s.price,
-  originalPrice: s.mrp,
-  offer: s.offerLabel,
-  coupon: coupons?.forSeries(s.id, s.price) ?? null,
-  includes: strings(s.includes),
-  isPrimary: s.isPrimary,
-  enrollUrl: enrollTarget(s),
-  // its own redirect link replaces "View details" too; otherwise it scrolls to the hub's series list
-  detailsUrl: s.redirectUrl || '#test-series',
-  external: Boolean(s.redirectUrl),
-})
+const hubSeries = (s: Prisma.TestSeriesGetPayload<{ include: { tests: { select: { kind: true; isFree: true } } } }>, coupons?: CouponPicker) => {
+  const counts = computeLiveSeriesCounts(s)
+  return {
+    id: s.slug,
+    slug: s.slug,
+    image: s.posterUrl,
+    title: s.title,
+    subtitle: s.subtitle,
+    totalTests: counts.totalTests,
+    fullLengthTests: counts.fullLengthTests,
+    sectionalTests: counts.sectionalTests,
+    practiceTests: counts.topicTests,
+    pyqTests: counts.pyqTests,
+    stats: list<{ label: string; value: string | number }>(s.extraStats),
+    languages: strings(s.languages),
+    validity: validityLabel(s.validityMonths),
+    price: s.price,
+    originalPrice: s.mrp,
+    offer: s.offerLabel,
+    coupon: coupons?.forSeries(s.id, s.price) ?? null,
+    includes: strings(s.includes),
+    isPrimary: s.isPrimary,
+    enrollUrl: enrollTarget(s),
+    // its own redirect link replaces "View details" too; otherwise it scrolls to the hub's series list
+    detailsUrl: s.redirectUrl || '#test-series',
+    external: Boolean(s.redirectUrl),
+  }
+}
 
 const hubFreeTest = (t: Prisma.FreeTestGetPayload<object>) => ({
   id: t.slug,
@@ -153,8 +158,9 @@ const paper = (p: PaperRow) => ({
   languages: strings(p.languages),
   viewUrl: p.viewUrl ?? p.downloadUrl,
   downloadUrl: p.downloadUrl ?? p.viewUrl,
-  // until the test engine (Phase 3) gives `testId` an attempt route, "Attempt Online" uses the admin's link
-  practiceUrl: p.practiceUrl,
+  practiceUrl: p.practiceUrl ?? (p.testId ? `/cbt/tests/${p.testId}/instructions` : null),
+  testId: p.testId,
+  cbtUrl: p.testId ? `/cbt/tests/${p.testId}/instructions` : null,
   hasOnlineTest: Boolean(p.testId),
 })
 
@@ -333,9 +339,9 @@ export async function getProduct(db: Db, slug: string) {
     }
   }
   const series =
-    (await db.testSeries.findFirst({ where: { slug, status: 'PUBLISHED' } })) ??
-    (await db.testSeries.findFirst({ where: { status: 'PUBLISHED', exam: { is: { slug } } }, orderBy: [{ isPrimary: 'desc' }, { sort: 'asc' }] })) ??
-    (await db.testSeries.findFirst({ where: { status: 'PUBLISHED', class: { is: { slug } } }, orderBy: [{ isPrimary: 'desc' }, { sort: 'asc' }] }))
+    (await db.testSeries.findFirst({ where: { slug, status: 'PUBLISHED' }, include: { tests: { where: { status: 'PUBLISHED' }, select: { kind: true, isFree: true } } } })) ??
+    (await db.testSeries.findFirst({ where: { status: 'PUBLISHED', exam: { is: { slug } } }, orderBy: [{ isPrimary: 'desc' }, { sort: 'asc' }], include: { tests: { where: { status: 'PUBLISHED' }, select: { kind: true, isFree: true } } } })) ??
+    (await db.testSeries.findFirst({ where: { status: 'PUBLISHED', class: { is: { slug } } }, orderBy: [{ isPrimary: 'desc' }, { sort: 'asc' }], include: { tests: { where: { status: 'PUBLISHED' }, select: { kind: true, isFree: true } } } }))
   if (!series) return null
   return { type: 'SERIES' as const, ...hubSeries(series, await loadCoupons(db)), redirectUrl: pageRedirect(series) }
 }

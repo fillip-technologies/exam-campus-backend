@@ -24,7 +24,9 @@ export const freeTestCard = (t: Row) => ({
   type: t.testKindLabel,
   highlights: strings(t.highlights),
   featured: t.featured,
-  available: Boolean(t.testId), // false until the test engine (Phase 3) has the real test
+  testId: t.testId,
+  cbtUrl: t.testId ? `/cbt/tests/${t.testId}/instructions` : null,
+  available: Boolean(t.testId),
   href: freeTestTarget(t),
   /** /free-test/:slug forwards here instead of showing our start page */
   redirectUrl: pageRedirect(t),

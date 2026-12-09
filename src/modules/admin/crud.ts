@@ -10,8 +10,10 @@ type Issue = { path: string; message: string }
 
 /** Thrown by `rules` for cross-field problems; answered as 400 with field issues. */
 export class InputError extends Error {
-  constructor(public issues: Issue[]) {
-    super('Invalid input')
+  public issues: Issue[]
+  constructor(issues: Issue[] | string) {
+    super(typeof issues === 'string' ? issues : 'Invalid input')
+    this.issues = typeof issues === 'string' ? [{ path: '', message: issues }] : issues
   }
 }
 

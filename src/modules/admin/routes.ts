@@ -12,6 +12,13 @@ import { sessionUser } from '../auth/routes.js'
 import { registerResource, restorable, type Resource } from './crud.js'
 import { f, linkFields, checkLink } from './fields.js'
 import { resources } from './resources.js'
+import { questionBankRoutes } from '../question-bank/routes.js'
+import { testBuilderRoutes } from '../test-builder/routes.js'
+import { adminResultsRoutes } from '../results/routes.js'
+import { adminEnrollmentRoutes } from '../enrollment/adminRoutes.js'
+import { adminTypingRoutes } from '../typing/routes.js'
+import { manualEvalRoutes } from '../results/manualEvalRoutes.js'
+import { adminReportsRoutes } from '../results/reportsRoutes.js'
 
 /**
  * /api/v1/admin/*: staff only (SUPPORT and above; each route sets its own minimum role).
@@ -96,6 +103,13 @@ export const adminRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env }
   const storages = createStorages(env)
   const storage = storages.active
   await app.register(multipart, { limits: { fileSize: env.MAX_UPLOAD_MB * 1024 * 1024, files: 1, fields: 5 } })
+  await app.register(questionBankRoutes)
+  await app.register(testBuilderRoutes)
+  await app.register(adminResultsRoutes)
+  await app.register(adminEnrollmentRoutes, { env })
+  await app.register(adminTypingRoutes)
+  await app.register(manualEvalRoutes)
+  await app.register(adminReportsRoutes)
 
   app.post('/media', { preHandler: app.requireRole('EDITOR') }, async (req, reply) => {
     const file = await req.file()

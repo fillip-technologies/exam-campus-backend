@@ -21,7 +21,7 @@ export default fp(
         })
       }
       if (err instanceof InputError) {
-        return reply.code(400).send({ statusCode: 400, error: 'Bad Request', message: 'Invalid input', issues: err.issues })
+        return reply.code(400).send({ statusCode: 400, error: 'Bad Request', message: err.message || 'Invalid input', issues: err.issues })
       }
       if (err instanceof Prisma.PrismaClientKnownRequestError) {
         if (err.code === 'P2002') {

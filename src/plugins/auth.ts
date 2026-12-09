@@ -92,6 +92,7 @@ export default fp<{ env: Env }>(
       }
     })
 
+
     app.decorate('audit', async (req: FastifyRequest, entry: { action: string; entityType: string; entityId?: string | null; diff?: unknown }) => {
       await app.db.auditLog.create({
         data: {

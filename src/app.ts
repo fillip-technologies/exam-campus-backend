@@ -15,8 +15,13 @@ import errorsPlugin from './plugins/errors.js'
 import prismaPlugin from './plugins/prisma.js'
 import { adminRoutes } from './modules/admin/routes.js'
 import { authRoutes, meRoutes } from './modules/auth/routes.js'
+import { cbtRoutes } from './modules/cbt/routes.js'
 import { healthRoutes, livenessRoutes } from './modules/health/routes.js'
+import { paymentRoutes, webhookRoutes } from './modules/payments/routes.js'
 import { publicRoutes } from './modules/public/routes.js'
+import { resultsRoutes } from './modules/results/routes.js'
+import { studentRoutes } from './modules/student/routes.js'
+import { typingRoutes } from './modules/typing/routes.js'
 
 declare module 'fastify' {
   interface FastifyInstance {
@@ -85,6 +90,12 @@ export async function buildApp({ env, db }: BuildAppOptions) {
       await v1.register(publicRoutes, { prefix: '/public' })
       await v1.register(authRoutes, { prefix: '/auth', env })
       await v1.register(meRoutes, { prefix: '/me' })
+      await v1.register(cbtRoutes, { prefix: '/cbt' })
+      await v1.register(resultsRoutes, { prefix: '/results' })
+      await v1.register(studentRoutes, { prefix: '/student' })
+      await v1.register(typingRoutes, { prefix: '/typing' })
+      await v1.register(paymentRoutes, { prefix: '/payments', env })
+      await v1.register(webhookRoutes, { prefix: '/webhooks', env })
       await v1.register(adminRoutes, { prefix: '/admin', env })
     },
     { prefix: '/api/v1' },
