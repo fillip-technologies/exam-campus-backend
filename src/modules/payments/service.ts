@@ -209,7 +209,7 @@ export async function activateOrderEnrollment(
 
     if (transitioned.count === 1 && order.couponId) {
       await tx.$executeRaw`
-        UPDATE Coupon
+        UPDATE coupon
         SET usedCount = usedCount + 1
         WHERE id = ${order.couponId}
           AND (maxUses IS NULL OR usedCount < maxUses)
