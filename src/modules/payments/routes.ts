@@ -1,7 +1,7 @@
 import type { FastifyPluginAsync, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 import type { Env } from '../../config/env.js'
-import { canUseSandboxPayment, resolveWebhookSecret, verifyWebhookSignature } from './razorpay.js'
+import { resolveGatewayConfig, resolveWebhookSecret, verifyWebhookSignature } from './razorpay.js'
 import {
   calculateCheckoutQuote,
   createCheckoutOrder,
@@ -58,14 +58,15 @@ export const paymentRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env
   })
 
   app.post('/orders/:orderId/sandbox-sign', async (req, reply) => {
-    if (!canUseSandboxPayment(env)) {
-      return reply.forbidden('Sandbox signing is disabled when live gateway credentials or production mode are active.')
+    const config = await resolveGatewayConfig(app.db, env)
+    if (!config.allowSandbox) {
+      return reply.forbidden('Sandbox signing is disabled when Razorpay API credentials or Production mode are active.')
     }
     const { orderId } = z.object({ orderId: z.string().min(1) }).parse(req.params)
     const order = await app.db.order.findUnique({ where: { id: orderId } })
     if (!order || order.userId !== req.auth!.id) return reply.notFound('Order not found')
     if (!order.providerOrderId) return reply.badRequest('Order has no providerOrderId')
-    return generateSandboxSignature(env, order.providerOrderId)
+    return generateSandboxSignature(app.db, env, order.providerOrderId)
   })
 
   app.get('/orders/:orderId', async (req, reply) => {
@@ -95,7 +96,8 @@ export const webhookRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env
     const sigHeader = req.headers['x-razorpay-signature']
     const signature = Array.isArray(sigHeader) ? sigHeader[0] : sigHeader
 
-    const secret = resolveWebhookSecret(env)
+    const config = await resolveGatewayConfig(app.db, env)
+    const secret = resolveWebhookSecret(config)
     if (!verifyWebhookSignature({ rawBody, signature, secret })) {
       return reply.code(400).send({ statusCode: 400, error: 'Bad Request', message: 'Invalid webhook signature' })
     }

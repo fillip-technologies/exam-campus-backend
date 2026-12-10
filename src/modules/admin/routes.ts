@@ -16,6 +16,7 @@ import { questionBankRoutes } from '../question-bank/routes.js'
 import { testBuilderRoutes } from '../test-builder/routes.js'
 import { adminResultsRoutes } from '../results/routes.js'
 import { adminEnrollmentRoutes } from '../enrollment/adminRoutes.js'
+import { adminPaymentRoutes } from '../payments/adminRoutes.js'
 import { adminTypingRoutes } from '../typing/routes.js'
 import { manualEvalRoutes } from '../results/manualEvalRoutes.js'
 import { adminReportsRoutes } from '../results/reportsRoutes.js'
@@ -107,6 +108,7 @@ export const adminRoutes: FastifyPluginAsync<{ env: Env }> = async (app, { env }
   await app.register(testBuilderRoutes)
   await app.register(adminResultsRoutes)
   await app.register(adminEnrollmentRoutes, { env })
+  await app.register(adminPaymentRoutes, { env })
   await app.register(adminTypingRoutes)
   await app.register(manualEvalRoutes)
   await app.register(adminReportsRoutes)

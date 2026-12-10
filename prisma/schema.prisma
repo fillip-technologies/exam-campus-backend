@@ -315,6 +315,27 @@ model SiteSetting {
   updatedById     String?
 }
 
+enum PaymentGatewayMode {
+  DEVELOPMENT
+  PRODUCTION
+}
+
+/// Singleton (id = 1) SUPER_ADMIN-only Razorpay payment gateway settings.
+model PaymentSetting {
+  id                Int                @id @default(1)
+  provider          String             @default("razorpay")
+  mode              PaymentGatewayMode @default(DEVELOPMENT)
+  devKeyId          String?
+  devKeySecret      String?            @db.Text
+  devWebhookSecret  String?            @db.Text
+  prodKeyId         String?
+  prodKeySecret     String?            @db.Text
+  prodWebhookSecret String?            @db.Text
+  sandboxFallback   Boolean            @default(true)
+  updatedAt         DateTime           @updatedAt
+  updatedById       String?
+}
+
 /// Top strip: "Learn, Practice & Prepare for Every Important Exam - All in One Place" + "Explore Free Tests".
 /// The site shows the first active, in-schedule row by `sort`.
 model Announcement {
@@ -861,6 +882,7 @@ model TestSeries {
   redirectUrl     String?       @db.Text
   examId          String?
   classId         String?
+  subjectId       String?
   title           String        @db.VarChar(500) // "SBI PO Complete Test Series"
   subtitle        String?       @db.VarChar(500) // "Prelims + Mains"
   stageTag        String? // "Tier 1 + Tier 2" chip on the card
@@ -890,6 +912,7 @@ model TestSeries {
   // so sold products are archived, never deleted.
   exam             Exam?             @relation(fields: [examId], references: [id], onDelete: Cascade)
   class            AcademicClass?    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  subject          Subject?          @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   coupons          CouponSeries[]
   tabItems         SeriesTabItem[]
   tests            Test[]
@@ -899,6 +922,7 @@ model TestSeries {
 
   @@index([examId, sort])
   @@index([classId, sort])
+  @@index([subjectId, sort])
   @@index([status])
 }
 
@@ -996,6 +1020,7 @@ model FreeTest {
   redirectUrl     String?       @db.Text
   examId          String?
   classId         String?
+  subjectId       String?
   title           String        @db.VarChar(500) // "SBI PO Prelims Free Mock Test"
   questions       Int
   durationMinutes Int
@@ -1402,6 +1427,7 @@ model Subject {
   questions        Question[]
   examMaps         ExamSubjectMap[]
   passEntitlements PassEntitlement[]
+  testSeries       TestSeries[]
 }
 
 model Chapter {

@@ -4,9 +4,9 @@ import type { Env } from '../../config/env.js'
 import type { Db } from '../../lib/db.js'
 import { InputError } from '../admin/crud.js'
 import {
-  canUseSandboxPayment,
   createGatewayOrder,
   fetchGatewayOrderPayments,
+  resolveGatewayConfig,
   resolvePaymentSecret,
   signPaymentPayload,
   verifyPaymentSignature,
@@ -319,8 +319,9 @@ export async function createCheckoutOrder(
     }
   }
 
+  const config = await resolveGatewayConfig(db, env)
   const gw = await createGatewayOrder({
-    env,
+    config,
     receipt: order.id,
     amountPaise: order.amountPaise,
     notes: {
@@ -341,6 +342,7 @@ export async function createCheckoutOrder(
     mrpPaise: quote.mrpPaise,
     currency: 'INR',
     mode: gw.mode,
+    gatewayMode: config.mode,
     keyId: gw.keyId,
     alreadyPaid: false,
     product: quote.product,
@@ -362,7 +364,8 @@ export async function verifyCheckoutPayment(
     return { status: 400 as const, message: 'Order ID mismatch during verification' }
   }
 
-  const secret = resolvePaymentSecret(env)
+  const config = await resolveGatewayConfig(db, env)
+  const secret = resolvePaymentSecret(config)
   const valid = verifyPaymentSignature({
     providerOrderId: input.razorpayOrderId,
     providerPaymentId: input.razorpayPaymentId,
@@ -379,10 +382,10 @@ export async function verifyCheckoutPayment(
   }
 
   const res = await activateOrderEnrollment(db, order.id, {
-    provider: canUseSandboxPayment(env) ? 'sandbox' : 'razorpay',
+    provider: config.allowSandbox ? 'sandbox' : 'razorpay',
     providerPaymentId: input.razorpayPaymentId,
     amountPaise: order.amountPaise,
-    raw: { source: 'client_verify', razorpayOrderId: input.razorpayOrderId },
+    raw: { source: 'client_verify', gatewayMode: config.mode, razorpayOrderId: input.razorpayOrderId },
   })
 
   return {
@@ -398,12 +401,13 @@ export async function verifyCheckoutPayment(
   }
 }
 
-export function generateSandboxSignature(env: Env, providerOrderId: string, providerPaymentId?: string) {
-  if (!canUseSandboxPayment(env)) {
-    throw new InputError('Sandbox payment helper is disabled in live/production mode.')
+export async function generateSandboxSignature(db: Db, env: Env, providerOrderId: string, providerPaymentId?: string) {
+  const config = await resolveGatewayConfig(db, env)
+  if (!config.allowSandbox) {
+    throw new InputError('Sandbox payment helper is disabled when live/test Razorpay credentials or Production mode are active.')
   }
   const paymentId = providerPaymentId ?? `pay_dev_${randomBytes(6).toString('hex')}`
-  const signature = signPaymentPayload(providerOrderId, paymentId, resolvePaymentSecret(env))
+  const signature = signPaymentPayload(providerOrderId, paymentId, resolvePaymentSecret(config))
   return { razorpayOrderId: providerOrderId, razorpayPaymentId: paymentId, razorpaySignature: signature }
 }
 
@@ -519,7 +523,8 @@ export async function reconcileOrder(db: Db, env: Env, orderId: string) {
   }
 
   if ((order.status === 'CREATED' || order.status === 'FAILED') && order.providerOrderId) {
-    const gatewayPayments = await fetchGatewayOrderPayments(env, order.providerOrderId)
+    const config = await resolveGatewayConfig(db, env)
+    const gatewayPayments = await fetchGatewayOrderPayments(config, order.providerOrderId)
     const captured = gatewayPayments.find((p) => p.status === 'captured')
     if (captured) {
       const res = await activateOrderEnrollment(db, order.id, {

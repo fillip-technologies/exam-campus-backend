@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { eligibilityBlocks, faqOwner, hubOwner, labelValueList, navLinkOwner, slugify } from '../../shared/schemas.js'
+import { eligibilityBlocks, faqOwner, hubOwner, labelValueList, navLinkOwner, seriesOwner, slugify } from '../../shared/schemas.js'
 import type { Resource, Tx } from './crud.js'
 import { checkLink, f, linkFields } from './fields.js'
 import { homeSectionConfigIssues } from './homeConfig.js'
@@ -46,6 +46,7 @@ const all =
     (await Promise.all(rules.map((r) => r(row, ctx)))).flat()
 
 const hubOwnerRule = (row: RowData) => zodIssues(hubOwner.safeParse(row), 'examId')
+const seriesOwnerRule = (row: RowData) => zodIssues(seriesOwner.safeParse(row), 'examId')
 
 /** Renaming a slug keeps the old URL working: SlugRedirect old -> new (and re-points older redirects). */
 const slugRedirect = (entityType: string) => async (tx: Tx, row: RowData, _input: RowData, existing: RowData | null) => {
@@ -588,13 +589,14 @@ export const resources: Resource[] = [
     publishable: true,
     sortable: true,
     search: ['title', 'slug'],
-    filters: { status: f.status(), examId: f.id().optional(), classId: f.id().optional() },
-    listInclude: { exam: { select: { name: true } }, class: { select: { name: true } }, _count: { select: { tests: true } } },
+    filters: { status: f.status(), examId: f.id().optional(), classId: f.id().optional(), subjectId: f.id().optional() },
+    listInclude: { exam: { select: { name: true } }, class: { select: { name: true } }, subject: { select: { name: true } }, _count: { select: { tests: true } } },
     fields: z.object({
       slug: f.slug(),
       redirectUrl: f.optUrl(),
       examId: f.optId(),
       classId: f.optId(),
+      subjectId: f.optId(),
       title: f.str(500),
       subtitle: f.optStr(500),
       stageTag: f.optStr(),
@@ -619,15 +621,21 @@ export const resources: Resource[] = [
       sort: f.sort(),
       customFields: f.json(),
     }),
-    rules: all(hubOwnerRule, (row) => (Number(row.price) > Number(row.mrp) ? [{ path: 'price', message: 'Price cannot be more than the MRP' }] : [])),
+    rules: all(seriesOwnerRule, (row) => (Number(row.price) > Number(row.mrp) ? [{ path: 'price', message: 'Price cannot be more than the MRP' }] : [])),
     afterWrite: async (tx, row, input, existing) => {
       await slugRedirect('series')(tx, row, input, existing)
-      // one primary series per hub: making this one primary clears the others
+      // one primary series per hub/subject scope
       if (row.isPrimary) {
-        await tx.testSeries.updateMany({
-          where: { id: { not: row.id }, isPrimary: true, ...(row.examId ? { examId: String(row.examId) } : { classId: String(row.classId) }) },
-          data: { isPrimary: false },
-        })
+        const scopes: Record<string, string>[] = []
+        if (row.examId) scopes.push({ examId: String(row.examId) })
+        if (row.classId) scopes.push({ classId: String(row.classId) })
+        if (row.subjectId) scopes.push({ subjectId: String(row.subjectId) })
+        if (scopes.length > 0) {
+          await tx.testSeries.updateMany({
+            where: { id: { not: row.id }, isPrimary: true, OR: scopes },
+            data: { isPrimary: false },
+          })
+        }
       }
     },
   },

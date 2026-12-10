@@ -6,6 +6,8 @@ import { type CouponPicker, loadCoupons } from '../../lib/coupons.js'
 
 export const cardInclude = {
   tests: { where: { status: 'PUBLISHED' }, select: { kind: true, isFree: true } },
+  subject: { select: { slug: true, name: true } },
+  class: { select: { slug: true, name: true } },
   exam: {
     select: {
       slug: true,
@@ -61,7 +63,8 @@ export function seriesCard(s: CardRow, coupons?: CouponPicker) {
   ].filter((f) => f.value > 0)
   return {
     slug: s.slug,
-    exam: s.exam?.name ?? s.title,
+    exam: s.exam?.name ?? s.subject?.name ?? s.class?.name ?? s.title,
+    subjectName: s.subject?.name ?? null,
     examSlug: s.exam?.slug ?? null,
     examHref: s.exam ? examTarget(s.exam) : null,
     examExternal: Boolean(s.exam?.redirectUrl),
@@ -92,16 +95,27 @@ export function seriesCard(s: CardRow, coupons?: CouponPicker) {
  * The series' own status decides visibility, so a series can be sold before its exam has a hub or menu entry
  * (RBI Assistant today). Extra series of a hub ("SBI PO Mains") show on the hub page, not in the explorer.
  */
-const explorerWhere = (examCategoryIds?: string[]): Prisma.TestSeriesWhereInput => ({
-  status: 'PUBLISHED',
-  isPrimary: true,
-  exam: {
-    is: {
-      status: { not: 'ARCHIVED' },
-      ...(examCategoryIds ? { categoryId: { in: examCategoryIds } } : {}),
-    },
-  },
-})
+const explorerWhere = (examCategoryIds?: string[]): Prisma.TestSeriesWhereInput =>
+  examCategoryIds
+    ? {
+        status: 'PUBLISHED',
+        isPrimary: true,
+        exam: {
+          is: {
+            status: { not: 'ARCHIVED' },
+            categoryId: { in: examCategoryIds },
+          },
+        },
+      }
+    : {
+        status: 'PUBLISHED',
+        isPrimary: true,
+        OR: [
+          { exam: { is: { status: { not: 'ARCHIVED' } } } },
+          { subjectId: { not: null } },
+          { class: { is: { status: { not: 'ARCHIVED' } } } },
+        ],
+      }
 
 export interface SeriesQuery {
   /** HeroCategory key ("banking"); omitted = all categories */

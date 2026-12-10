@@ -51,10 +51,15 @@ export type Link = z.infer<typeof link>
 // so every write goes through these refinements (API + admin forms).
 // ---------------------------------------------------------------------------
 
-/** TestSeries, FreeTest, QuickInfoItem: exactly one of examId / classId. */
+/** FreeTest, QuickInfoItem: exactly one of examId / classId. */
 export const hubOwner = z
   .object({ examId: z.string().nullish(), classId: z.string().nullish() })
   .refine((v) => Boolean(v.examId) !== Boolean(v.classId), { message: 'Set exactly one of examId or classId' })
+
+/** TestSeries: supports Exam-wise, Class-wise, Subject-wise, or any combination (1, 2, or all 3 together). */
+export const seriesOwner = z
+  .object({ examId: z.string().nullish(), classId: z.string().nullish(), subjectId: z.string().nullish() })
+  .refine((v) => Boolean(v.examId || v.classId || v.subjectId), { message: 'Select at least one: Exam, Class, or Subject' })
 
 /** Faq: HOME has no owner, EXAM needs examId, CLASS needs classId. */
 export const faqOwner = z
