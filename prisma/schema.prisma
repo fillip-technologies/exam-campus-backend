@@ -313,6 +313,8 @@ model SiteSetting {
   maintenanceMode Boolean  @default(false)
   updatedAt       DateTime @updatedAt
   updatedById     String?
+
+  @@map("sitesetting")
 }
 
 enum PaymentGatewayMode {
@@ -356,6 +358,8 @@ model Announcement {
   sort         Int       @default(0)
   createdAt    DateTime  @default(now())
   updatedAt    DateTime  @updatedAt
+
+  @@map("announcement")
 }
 
 /// Top-level navbar entries: Academic, Competitive Exams, Test Series, PYQs, Exam Details, Campus Store.
@@ -363,7 +367,7 @@ model NavItem {
   /// admin-defined extra fields, keyed by CustomFieldDef.key and validated against it
   customFields Json?
   id           String      @id @default(cuid())
-  key          String      @unique // "academic", "competitive" ...
+  key          String      @unique(map: "NavItem_key_key") // "academic", "competitive" ...
   label        String
   ariaLabel    String?
   type         NavItemType
@@ -394,6 +398,8 @@ model NavItem {
   links   NavLink[] // direct links of a DROPDOWN
 
   updatedAt DateTime @updatedAt
+
+  @@map("navitem")
 }
 
 /// Column of a manual mega menu ("Class 6-8", "JEE & NEET", "Board Exam Preparation" ...).
@@ -406,10 +412,11 @@ model NavColumn {
   sort        Int     @default(0)
   visible     Boolean @default(true)
 
-  navItem NavItem   @relation(fields: [navItemId], references: [id], onDelete: Cascade)
+  navItem NavItem   @relation(fields: [navItemId], references: [id], onDelete: Cascade, map: "NavColumn_navItemId_fkey")
   links   NavLink[]
 
-  @@index([navItemId])
+  @@index([navItemId], map: "NavColumn_navItemId_idx")
+  @@map("navcolumn")
 }
 
 /// A link inside a mega column OR directly under a dropdown (exactly one of navItemId / columnId: Zod `navLinkOwner`).
@@ -428,11 +435,12 @@ model NavLink {
   sort         Int      @default(0)
   visible      Boolean  @default(true)
 
-  navItem NavItem?   @relation(fields: [navItemId], references: [id], onDelete: Cascade)
-  column  NavColumn? @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  navItem NavItem?   @relation(fields: [navItemId], references: [id], onDelete: Cascade, map: "NavLink_navItemId_fkey")
+  column  NavColumn? @relation(fields: [columnId], references: [id], onDelete: Cascade, map: "NavLink_columnId_fkey")
 
-  @@index([navItemId])
-  @@index([columnId])
+  @@index([navItemId], map: "NavLink_navItemId_idx")
+  @@index([columnId], map: "NavLink_columnId_idx")
+  @@map("navlink")
 }
 
 model FooterColumn {
@@ -442,6 +450,8 @@ model FooterColumn {
   visible Boolean @default(true)
 
   links FooterLink[]
+
+  @@map("footercolumn")
 }
 
 /// Footer links. `legal = true` rows are the bottom bar (Terms, Privacy, Refund) and have no column.
@@ -456,9 +466,10 @@ model FooterLink {
   sort     Int      @default(0)
   visible  Boolean  @default(true)
 
-  column FooterColumn? @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  column FooterColumn? @relation(fields: [columnId], references: [id], onDelete: Cascade, map: "FooterLink_columnId_fkey")
 
-  @@index([columnId])
+  @@index([columnId], map: "FooterLink_columnId_idx")
+  @@map("footerlink")
 }
 
 model SocialLink {
@@ -467,6 +478,8 @@ model SocialLink {
   url      String  @db.Text
   sort     Int     @default(0)
   visible  Boolean @default(true)
+
+  @@map("sociallink")
 }
 
 model SearchSuggestion {
@@ -474,6 +487,8 @@ model SearchSuggestion {
   kind  SuggestionKind
   label String
   sort  Int            @default(0)
+
+  @@map("searchsuggestion")
 }
 
 // =====================================================================
@@ -485,11 +500,13 @@ model ExamOrganization {
   /// admin-defined extra fields, keyed by CustomFieldDef.key and validated against it
   customFields Json?
   id           String  @id @default(cuid())
-  key          String  @unique // "sbi"
+  key          String  @unique(map: "ExamOrganization_key_key") // "sbi"
   name         String // "State Bank of India"
   logoUrl      String? @db.Text
 
   exams Exam[]
+
+  @@map("examorganization")
 }
 
 /// Teaching, SSC, Banking & Insurance, Railway, UPSC & PSC, Defence, State Govt, JEE & NEET ...
@@ -498,7 +515,7 @@ model ExamCategory {
   /// admin-defined extra fields, keyed by CustomFieldDef.key and validated against it
   customFields          Json?
   id                    String  @id @default(cuid())
-  slug                  String  @unique
+  slug                  String  @unique(map: "ExamCategory_slug_key")
   label                 String // "Banking & Insurance"
   shortLabel            String? // "Banking" (free-test filter chip)
   iconKey               String?
@@ -512,6 +529,8 @@ model ExamCategory {
   exams            Exam[]
   heroLinks        HeroCategoryLink[]
   passEntitlements PassEntitlement[]
+
+  @@map("examcategory")
 }
 
 /// "Classes 6-8", "Classes 9-10", "Classes 11-12" (stage labels of academic classes).
@@ -519,37 +538,42 @@ model ClassGroup {
   /// admin-defined extra fields, keyed by CustomFieldDef.key and validated against it
   customFields Json?
   id           String  @id @default(cuid())
-  slug         String  @unique
+  slug         String  @unique(map: "ClassGroup_slug_key")
   label        String
   iconKey      String?
   tagline      String? // "Strong foundations"
   sort         Int     @default(0)
 
   classes AcademicClass[]
+
+  @@map("classgroup")
 }
 
 /// Category chips next to the hero banner. Each chip filters the test series below by one or more ExamCategory.
 /// A chip with no categories shows the "no test series yet" message, same as the current frontend.
 model HeroCategory {
   id      String  @id @default(cuid())
-  key     String  @unique // "banking", "class-6-8"
+  key     String  @unique(map: "HeroCategory_key_key") // "banking", "class-6-8"
   label   String
   iconKey String?
   sort    Int     @default(0)
   visible Boolean @default(true)
 
   categories HeroCategoryLink[]
+
+  @@map("herocategory")
 }
 
 model HeroCategoryLink {
   heroCategoryId String
   examCategoryId String
 
-  heroCategory HeroCategory @relation(fields: [heroCategoryId], references: [id], onDelete: Cascade)
-  examCategory ExamCategory @relation(fields: [examCategoryId], references: [id], onDelete: Cascade)
+  heroCategory HeroCategory @relation(fields: [heroCategoryId], references: [id], onDelete: Cascade, map: "HeroCategoryLink_heroCategoryId_fkey")
+  examCategory ExamCategory @relation(fields: [examCategoryId], references: [id], onDelete: Cascade, map: "HeroCategoryLink_examCategoryId_fkey")
 
   @@id([heroCategoryId, examCategoryId])
-  @@index([examCategoryId])
+  @@index([examCategoryId], map: "HeroCategoryLink_examCategoryId_idx")
+  @@map("herocategorylink")
 }
 
 // =====================================================================
@@ -560,7 +584,7 @@ model Exam {
   /// admin-defined extra fields, keyed by CustomFieldDef.key and validated against it
   customFields Json?
   id           String        @id @default(cuid())
-  slug         String        @unique
+  slug         String        @unique(map: "Exam_slug_key")
   /// "Redirect link": when set, clicks go to this URL instead of the page on this site
   redirectUrl  String?       @db.Text
   name         String // "SBI PO"
@@ -590,8 +614,8 @@ model Exam {
   /// YouTube link for the "Free Live Demo Class" strip above the courses (empty = the first course's demo)
   demoVideoUrl          String? @db.Text
 
-  category ExamCategory     @relation(fields: [categoryId], references: [id])
-  org      ExamOrganization @relation(fields: [orgId], references: [id])
+  category ExamCategory     @relation(fields: [categoryId], references: [id], map: "Exam_categoryId_fkey")
+  org      ExamOrganization @relation(fields: [orgId], references: [id], map: "Exam_orgId_fkey")
 
   quickInfo           QuickInfoItem[]
   dates               ExamDate[]
@@ -613,9 +637,10 @@ model Exam {
   examSubjects        ExamSubjectMap[]
   passEntitlements    PassEntitlement[]
 
-  @@index([categoryId, menuSort])
-  @@index([orgId])
-  @@index([status])
+  @@index([categoryId, menuSort], map: "Exam_categoryId_menuSort_idx")
+  @@index([orgId], map: "Exam_orgId_idx")
+  @@index([status], map: "Exam_status_idx")
+  @@map("exam")
 }
 
 /// "Related exams" cards.
@@ -624,11 +649,12 @@ model ExamRelation {
   relatedExamId String
   sort          Int    @default(0)
 
-  exam    Exam @relation("RelatedFrom", fields: [examId], references: [id], onDelete: Cascade)
-  related Exam @relation("RelatedTo", fields: [relatedExamId], references: [id], onDelete: Cascade)
+  exam    Exam @relation("RelatedFrom", fields: [examId], references: [id], onDelete: Cascade, map: "ExamRelation_examId_fkey")
+  related Exam @relation("RelatedTo", fields: [relatedExamId], references: [id], onDelete: Cascade, map: "ExamRelation_relatedExamId_fkey")
 
   @@id([examId, relatedExamId])
-  @@index([relatedExamId])
+  @@index([relatedExamId], map: "ExamRelation_relatedExamId_idx")
+  @@map("examrelation")
 }
 
 /// Key-facts bar. Shared by exams and classes (exactly one of examId / classId: Zod `hubOwner`).
@@ -641,11 +667,12 @@ model QuickInfoItem {
   value   String? @db.VarChar(500)
   sort    Int     @default(0)
 
-  exam  Exam?          @relation(fields: [examId], references: [id], onDelete: Cascade)
-  class AcademicClass? @relation(fields: [classId], references: [id], onDelete: Cascade)
+  exam  Exam?          @relation(fields: [examId], references: [id], onDelete: Cascade, map: "QuickInfoItem_examId_fkey")
+  class AcademicClass? @relation(fields: [classId], references: [id], onDelete: Cascade, map: "QuickInfoItem_classId_fkey")
 
-  @@index([examId])
-  @@index([classId])
+  @@index([examId], map: "QuickInfoItem_examId_idx")
+  @@index([classId], map: "QuickInfoItem_classId_idx")
+  @@map("quickinfoitem")
 }
 
 /// date NULL = "To Be Announced". The site never shows a guessed date.
@@ -657,9 +684,10 @@ model ExamDate {
   highlight Boolean   @default(false)
   sort      Int       @default(0)
 
-  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade, map: "ExamDate_examId_fkey")
 
-  @@index([examId])
+  @@index([examId], map: "ExamDate_examId_idx")
+  @@map("examdate")
 }
 
 model ExamUpdate {
@@ -671,9 +699,10 @@ model ExamUpdate {
   sourceUrl   String?  @db.Text
   sourceLabel String?
 
-  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade, map: "ExamUpdate_examId_fkey")
 
-  @@index([examId, date])
+  @@index([examId, date], map: "ExamUpdate_examId_date_idx")
+  @@map("examupdate")
 }
 
 /// "Educational Qualification", "Age Limit" ... `blocks` = [{type:"paragraph"|"note"|"list", text?, items?}] (Zod `eligibilityBlocks`).
@@ -684,34 +713,36 @@ model ExamEligibilitySection {
   blocks Json
   sort   Int    @default(0)
 
-  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade, map: "ExamEligibilitySection_examId_fkey")
 
-  @@index([examId])
+  @@index([examId], map: "ExamEligibilitySection_examId_idx")
+  @@map("exameligibilitysection")
 }
 
 model ExamPatternStage {
-  id                   String  @id @default(cuid())
+  id                   String   @id @default(cuid())
   examId               String
-  name                 String  @db.VarChar(500) // "Phase I: Preliminary Examination"
-  description          String? @db.Text
-  negativeMarking      String? @db.VarChar(500)
+  name                 String   @db.VarChar(500) // "Phase I: Preliminary Examination"
+  description          String?  @db.Text
+  negativeMarking      String?  @db.VarChar(500)
   negativeMarkingShort String?
   notes                Json? // string[]
   allowedLanguages     Json? // string[]: ["en", "hi"]
-  calculatorAllowed    Boolean @default(false)
-  roughWorkAllowed     Boolean @default(true)
-  sectionLocking       Boolean @default(false)
-  allowSectionSwitch   Boolean @default(true)
-  isTypingStage        Boolean @default(false)
-  isDescriptiveStage   Boolean @default(false)
+  calculatorAllowed    Boolean  @default(false)
+  roughWorkAllowed     Boolean  @default(true)
+  sectionLocking       Boolean  @default(false)
+  allowSectionSwitch   Boolean  @default(true)
+  isTypingStage        Boolean  @default(false)
+  isDescriptiveStage   Boolean  @default(false)
   qualifyingMarks      Decimal?
-  instructions         String? @db.Text
-  sort                 Int     @default(0)
+  instructions         String?  @db.Text
+  sort                 Int      @default(0)
 
-  exam     Exam                 @relation(fields: [examId], references: [id], onDelete: Cascade)
+  exam     Exam                 @relation(fields: [examId], references: [id], onDelete: Cascade, map: "ExamPatternStage_examId_fkey")
   sections ExamPatternSection[]
 
-  @@index([examId])
+  @@index([examId], map: "ExamPatternStage_examId_idx")
+  @@map("exampatternstage")
 }
 
 model ExamPatternSection {
@@ -729,9 +760,10 @@ model ExamPatternSection {
   minQualifyingMarks Decimal?
   sort               Int      @default(0)
 
-  stage ExamPatternStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  stage ExamPatternStage @relation(fields: [stageId], references: [id], onDelete: Cascade, map: "ExamPatternSection_stageId_fkey")
 
-  @@index([stageId])
+  @@index([stageId], map: "ExamPatternSection_stageId_idx")
+  @@map("exampatternsection")
 }
 
 model ExamSyllabusStage {
@@ -740,10 +772,11 @@ model ExamSyllabusStage {
   name   String // "Preliminary Examination"
   sort   Int    @default(0)
 
-  exam     Exam                  @relation(fields: [examId], references: [id], onDelete: Cascade)
+  exam     Exam                  @relation(fields: [examId], references: [id], onDelete: Cascade, map: "ExamSyllabusStage_examId_fkey")
   subjects ExamSyllabusSubject[]
 
-  @@index([examId])
+  @@index([examId], map: "ExamSyllabusStage_examId_idx")
+  @@map("examsyllabusstage")
 }
 
 model ExamSyllabusSubject {
@@ -753,9 +786,10 @@ model ExamSyllabusSubject {
   topics  Json? // string[]
   sort    Int    @default(0)
 
-  stage ExamSyllabusStage @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  stage ExamSyllabusStage @relation(fields: [stageId], references: [id], onDelete: Cascade, map: "ExamSyllabusSubject_stageId_fkey")
 
-  @@index([stageId])
+  @@index([stageId], map: "ExamSyllabusSubject_stageId_idx")
+  @@map("examsyllabussubject")
 }
 
 /// Only add a paper once the file or online test really exists.
@@ -779,11 +813,12 @@ model PreviousYearPaper {
   testId          String? // online practice version (see Test)
   visible         Boolean   @default(true)
 
-  exam Exam  @relation(fields: [examId], references: [id], onDelete: Cascade)
-  test Test? @relation(fields: [testId], references: [id], onDelete: SetNull)
+  exam Exam  @relation(fields: [examId], references: [id], onDelete: Cascade, map: "PreviousYearPaper_examId_fkey")
+  test Test? @relation(fields: [testId], references: [id], onDelete: SetNull, map: "PreviousYearPaper_testId_fkey")
 
-  @@index([examId, year])
-  @@index([testId])
+  @@index([examId, year], map: "PreviousYearPaper_examId_year_idx")
+  @@index([testId], map: "PreviousYearPaper_testId_idx")
+  @@map("previousyearpaper")
 }
 
 model ExamResource {
@@ -799,9 +834,10 @@ model ExamResource {
   linkUrl      String?  @db.Text
   sort         Int      @default(0)
 
-  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade, map: "ExamResource_examId_fkey")
 
-  @@index([examId])
+  @@index([examId], map: "ExamResource_examId_idx")
+  @@map("examresource")
 }
 
 // =====================================================================
@@ -812,7 +848,7 @@ model AcademicClass {
   /// admin-defined extra fields, keyed by CustomFieldDef.key and validated against it
   customFields   Json?
   id             String        @id @default(cuid())
-  slug           String        @unique // "class-6"
+  slug           String        @unique(map: "AcademicClass_slug_key") // "class-6"
   /// "Redirect link": when set, clicks go to this URL instead of the page on this site
   redirectUrl    String?       @db.Text
   name           String // "Class 6"
@@ -828,7 +864,7 @@ model AcademicClass {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  group     ClassGroup       @relation(fields: [groupId], references: [id])
+  group     ClassGroup       @relation(fields: [groupId], references: [id], map: "AcademicClass_groupId_fkey")
   quickInfo QuickInfoItem[]
   subjects  ClassSubject[]
   steps     HowItWorksStep[]
@@ -836,7 +872,8 @@ model AcademicClass {
   freeTests FreeTest[]
   faqs      Faq[]
 
-  @@index([groupId, grade])
+  @@index([groupId, grade], map: "AcademicClass_groupId_grade_idx")
+  @@map("academicclass")
 }
 
 model ClassSubject {
@@ -848,9 +885,10 @@ model ClassSubject {
   topics    Json? // string[]
   sort      Int     @default(0)
 
-  class AcademicClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  class AcademicClass @relation(fields: [classId], references: [id], onDelete: Cascade, map: "ClassSubject_classId_fkey")
 
-  @@index([classId])
+  @@index([classId], map: "ClassSubject_classId_idx")
+  @@map("classsubject")
 }
 
 model HowItWorksStep {
@@ -860,9 +898,10 @@ model HowItWorksStep {
   text    String @db.Text
   sort    Int    @default(0)
 
-  class AcademicClass @relation(fields: [classId], references: [id], onDelete: Cascade)
+  class AcademicClass @relation(fields: [classId], references: [id], onDelete: Cascade, map: "HowItWorksStep_classId_fkey")
 
-  @@index([classId])
+  @@index([classId], map: "HowItWorksStep_classId_idx")
+  @@map("howitworksstep")
 }
 
 // =====================================================================
@@ -875,10 +914,11 @@ model HowItWorksStep {
 /// The Sectional / Topic-wise / PYQ tabs are computed from the counts below.
 model TestSeries {
   /// admin-defined extra fields, keyed by CustomFieldDef.key and validated against it
-  customFields    Json?
-  id              String        @id @default(cuid())
-  slug            String        @unique // used by /enroll/:slug
+  customFields          Json?
+  id                    String        @id @default(cuid())
+  slug                  String        @unique(map: "TestSeries_slug_key") // used by /enroll/:slug
   /// "Redirect link": when set, clicks go to this URL instead of the page on this site
+<<<<<<< HEAD
   redirectUrl     String?       @db.Text
   examId          String?
   classId         String?
@@ -899,6 +939,27 @@ model TestSeries {
   sectionalTests  Int           @default(0)
   topicTests      Int           @default(0)
   pyqTests        Int           @default(0)
+=======
+  redirectUrl           String?       @db.Text
+  examId                String?
+  classId               String?
+  title                 String        @db.VarChar(500) // "SBI PO Complete Test Series"
+  subtitle              String?       @db.VarChar(500) // "Prelims + Mains"
+  stageTag              String? // "Tier 1 + Tier 2" chip on the card
+  languages             Json? // string[]: ["Hindi","English"]
+  validityMonths        Int           @default(12)
+  price                 Int // rupees
+  mrp                   Int // rupees
+  offerLabel            String? // "Limited-time offer"
+  posterUrl             String?       @db.Text
+  includes              Json? // string[]: bullet list
+  extraStats            Json? // class hubs: [{label,value}] e.g. "Chapter-wise tests: 150"
+  totalTests            Int           @default(0)
+  fullLengthTests       Int           @default(0)
+  sectionalTests        Int           @default(0)
+  topicTests            Int           @default(0)
+  pyqTests              Int           @default(0)
+>>>>>>> 88799d36c07d116a9aac1c1a7ea595ee8ff3dee7
   isPrimary             Boolean       @default(false)
   status                PublishStatus @default(DRAFT)
   defaultAttemptLimit   Int?
@@ -910,9 +971,14 @@ model TestSeries {
 
   // Deleting an exam/class cascades here; a series that has orders blocks that (Order.series is Restrict),
   // so sold products are archived, never deleted.
+<<<<<<< HEAD
   exam             Exam?             @relation(fields: [examId], references: [id], onDelete: Cascade)
   class            AcademicClass?    @relation(fields: [classId], references: [id], onDelete: Cascade)
   subject          Subject?          @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+=======
+  exam             Exam?             @relation(fields: [examId], references: [id], onDelete: Cascade, map: "TestSeries_examId_fkey")
+  class            AcademicClass?    @relation(fields: [classId], references: [id], onDelete: Cascade, map: "TestSeries_classId_fkey")
+>>>>>>> 88799d36c07d116a9aac1c1a7ea595ee8ff3dee7
   coupons          CouponSeries[]
   tabItems         SeriesTabItem[]
   tests            Test[]
@@ -920,10 +986,17 @@ model TestSeries {
   enrollments      Enrollment[]
   passEntitlements PassEntitlement[]
 
+<<<<<<< HEAD
   @@index([examId, sort])
   @@index([classId, sort])
   @@index([subjectId, sort])
   @@index([status])
+=======
+  @@index([examId, sort], map: "TestSeries_examId_sort_idx")
+  @@index([classId, sort], map: "TestSeries_classId_sort_idx")
+  @@index([status], map: "TestSeries_status_idx")
+  @@map("testseries")
+>>>>>>> 88799d36c07d116a9aac1c1a7ea595ee8ff3dee7
 }
 
 /// Course package (live / recorded classes) on an exam hub's Courses section.
@@ -957,10 +1030,11 @@ model Course {
   createdAt      DateTime      @default(now())
   updatedAt      DateTime      @updatedAt
 
-  exam    Exam           @relation(fields: [examId], references: [id], onDelete: Cascade)
+  exam    Exam           @relation(fields: [examId], references: [id], onDelete: Cascade, map: "Course_examId_fkey")
   coupons CouponCourse[]
 
-  @@index([examId, sort])
+  @@index([examId, sort], map: "Course_examId_sort_idx")
+  @@map("course")
 }
 
 /// Teacher card in an exam hub's Faculty section.
@@ -977,16 +1051,17 @@ model Faculty {
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
-  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  exam Exam @relation(fields: [examId], references: [id], onDelete: Cascade, map: "Faculty_examId_fkey")
 
-  @@index([examId, sort])
+  @@index([examId, sort], map: "Faculty_examId_sort_idx")
+  @@map("faculty")
 }
 
 /// Tabs under the hero: Popular, Latest, Exam-wise, Sectional, Topic-wise, PYQs, Free Tests.
 /// `rule` filters automatically; CURATED tabs use SeriesTabItem rows for the admin's hand-picked order.
 model SeriesTab {
   id      String  @id @default(cuid())
-  key     String  @unique // "popular"
+  key     String  @unique(map: "SeriesTab_key_key") // "popular"
   label   String
   iconKey String?
   heading String // "Popular Test Series"
@@ -996,6 +1071,8 @@ model SeriesTab {
   visible Boolean @default(true)
 
   items SeriesTabItem[]
+
+  @@map("seriestab")
 }
 
 model SeriesTabItem {
@@ -1003,11 +1080,12 @@ model SeriesTabItem {
   seriesId String
   sort     Int    @default(0)
 
-  tab    SeriesTab  @relation(fields: [tabId], references: [id], onDelete: Cascade)
-  series TestSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  tab    SeriesTab  @relation(fields: [tabId], references: [id], onDelete: Cascade, map: "SeriesTabItem_tabId_fkey")
+  series TestSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade, map: "SeriesTabItem_seriesId_fkey")
 
   @@id([tabId, seriesId])
-  @@index([seriesId])
+  @@index([seriesId], map: "SeriesTabItem_seriesId_idx")
+  @@map("seriestabitem")
 }
 
 /// Free mock test card / start page. Belongs to an exam OR a class (Zod `hubOwner`). Category filter = exam.category.
@@ -1015,7 +1093,7 @@ model FreeTest {
   /// admin-defined extra fields, keyed by CustomFieldDef.key and validated against it
   customFields    Json?
   id              String        @id @default(cuid())
-  slug            String        @unique // /free-test/:slug
+  slug            String        @unique(map: "FreeTest_slug_key") // /free-test/:slug
   /// "Redirect link": when set, clicks go to this URL instead of the page on this site
   redirectUrl     String?       @db.Text
   examId          String?
@@ -1036,13 +1114,14 @@ model FreeTest {
   status          PublishStatus @default(DRAFT)
   sort            Int           @default(0)
 
-  exam  Exam?          @relation(fields: [examId], references: [id], onDelete: Cascade)
-  class AcademicClass? @relation(fields: [classId], references: [id], onDelete: Cascade)
-  test  Test?          @relation(fields: [testId], references: [id], onDelete: SetNull)
+  exam  Exam?          @relation(fields: [examId], references: [id], onDelete: Cascade, map: "FreeTest_examId_fkey")
+  class AcademicClass? @relation(fields: [classId], references: [id], onDelete: Cascade, map: "FreeTest_classId_fkey")
+  test  Test?          @relation(fields: [testId], references: [id], onDelete: SetNull, map: "FreeTest_testId_fkey")
 
-  @@index([examId])
-  @@index([classId])
-  @@index([testId])
+  @@index([examId], map: "FreeTest_examId_idx")
+  @@index([classId], map: "FreeTest_classId_idx")
+  @@index([testId], map: "FreeTest_testId_idx")
+  @@map("freetest")
 }
 
 /// ExamCampus Pass: one plan, all series. Home "Pass" section reads the active one.
@@ -1050,7 +1129,7 @@ model Pass {
   /// admin-defined extra fields, keyed by CustomFieldDef.key and validated against it
   customFields   Json?
   id             String  @id @default(cuid())
-  slug           String  @unique // "pass"
+  slug           String  @unique(map: "Pass_slug_key") // "pass"
   /// "Redirect link": when set, clicks go to this URL instead of the page on this site
   redirectUrl    String? @db.Text
   title          String
@@ -1064,6 +1143,8 @@ model Pass {
   orders       Order[]
   enrollments  Enrollment[]
   entitlements PassEntitlement[]
+
+  @@map("pass")
 }
 
 // =====================================================================
@@ -1077,7 +1158,7 @@ model HomeSection {
   /// admin-defined extra fields, keyed by CustomFieldDef.key and validated against it
   customFields  Json?
   id            String          @id @default(cuid())
-  key           String          @unique // "hero", "why", "pass" ...
+  key           String          @unique(map: "HomeSection_key_key") // "hero", "why", "pass" ...
   type          HomeSectionType
   anchorId      String? // DOM id for #links, e.g. "free-tests"
   eyebrow       String? // "ExamCampus Pass"
@@ -1094,6 +1175,8 @@ model HomeSection {
   updatedAt     DateTime        @updatedAt
 
   items SectionItem[]
+
+  @@map("homesection")
 }
 
 /// Generic repeating row: WHY points, experience benefits, app features, CTAs.
@@ -1112,9 +1195,10 @@ model SectionItem {
   sort         Int             @default(0)
   visible      Boolean         @default(true)
 
-  section HomeSection @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  section HomeSection @relation(fields: [sectionId], references: [id], onDelete: Cascade, map: "SectionItem_sectionId_fkey")
 
-  @@index([sectionId, role, sort])
+  @@index([sectionId, role, sort], map: "SectionItem_sectionId_role_sort_idx")
+  @@map("sectionitem")
 }
 
 /// Hero carousel posters (16:9). Link is usually an exam hub, otherwise it scrolls to #test-series.
@@ -1136,7 +1220,8 @@ model Banner {
   clicks         Int             @default(0)
   createdAt      DateTime        @default(now())
 
-  @@index([placement, active, sort])
+  @@index([placement, active, sort], map: "Banner_placement_active_sort_idx")
+  @@map("banner")
 }
 
 /// Home FAQ, exam FAQs and class FAQs (Zod `faqOwner`: HOME has no owner, EXAM/CLASS have one).
@@ -1150,20 +1235,23 @@ model Faq {
   sort     Int      @default(0)
   active   Boolean  @default(true)
 
-  exam  Exam?          @relation(fields: [examId], references: [id], onDelete: Cascade)
-  class AcademicClass? @relation(fields: [classId], references: [id], onDelete: Cascade)
+  exam  Exam?          @relation(fields: [examId], references: [id], onDelete: Cascade, map: "Faq_examId_fkey")
+  class AcademicClass? @relation(fields: [classId], references: [id], onDelete: Cascade, map: "Faq_classId_fkey")
 
-  @@index([scope, sort])
-  @@index([examId])
-  @@index([classId])
+  @@index([scope, sort], map: "Faq_scope_sort_idx")
+  @@index([examId], map: "Faq_examId_idx")
+  @@index([classId], map: "Faq_classId_idx")
+  @@map("faq")
 }
 
 /// "Get notified when the app is live" emails.
 model WaitlistEntry {
   id        String   @id @default(cuid())
-  email     String   @unique
+  email     String   @unique(map: "WaitlistEntry_email_key")
   source    String   @default("app")
   createdAt DateTime @default(now())
+
+  @@map("waitlistentry")
 }
 
 // =====================================================================
@@ -1175,13 +1263,15 @@ model Page {
   /// admin-defined extra fields, keyed by CustomFieldDef.key and validated against it
   customFields   Json?
   id             String        @id @default(cuid())
-  slug           String        @unique
+  slug           String        @unique(map: "Page_slug_key")
   title          String        @db.VarChar(500)
   body           String        @db.MediumText // markdown
   status         PublishStatus @default(DRAFT)
   seoTitle       String?
   seoDescription String?       @db.VarChar(500)
   updatedAt      DateTime      @updatedAt
+
+  @@map("page")
 }
 
 model ContactMessage {
@@ -1194,7 +1284,8 @@ model ContactMessage {
   status    ContactStatus @default(NEW)
   createdAt DateTime      @default(now())
 
-  @@index([status, createdAt])
+  @@index([status, createdAt], map: "ContactMessage_status_createdAt_idx")
+  @@map("contactmessage")
 }
 
 // =====================================================================
@@ -1206,8 +1297,8 @@ model ContactMessage {
 model User {
   id               String    @id @default(cuid())
   name             String
-  email            String?   @unique
-  mobile           String?   @unique
+  email            String?   @unique(map: "User_email_key")
+  mobile           String?   @unique(map: "User_mobile_key")
   passwordHash     String?
   role             Role      @default(STUDENT)
   isActive         Boolean   @default(true)
@@ -1228,23 +1319,25 @@ model User {
   manualEvaluations ManualEvaluation[]
   importBatches     QuestionImportBatch[]
 
-  @@index([role])
+  @@index([role], map: "User_role_idx")
+  @@map("user")
 }
 
 /// Refresh-token sessions (hash only). One row per device; revoke to log out.
 model Session {
   id               String    @id @default(cuid())
   userId           String
-  refreshTokenHash String    @unique
+  refreshTokenHash String    @unique(map: "Session_refreshTokenHash_key")
   userAgent        String?   @db.VarChar(512)
   ip               String?   @db.VarChar(45)
   expiresAt        DateTime
   revokedAt        DateTime?
   createdAt        DateTime  @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "Session_userId_fkey")
 
-  @@index([userId])
+  @@index([userId], map: "Session_userId_idx")
+  @@map("session")
 }
 
 model OtpCode {
@@ -1257,31 +1350,34 @@ model OtpCode {
   consumedAt DateTime?
   createdAt  DateTime   @default(now())
 
-  @@index([identifier, purpose])
+  @@index([identifier, purpose], map: "OtpCode_identifier_purpose_idx")
+  @@map("otpcode")
 }
 
 /// usedCount is incremented in the same transaction that marks the order PAID (UPDATE ... WHERE usedCount < maxUses).
 model Coupon {
-  id        String       @id @default(cuid())
-  code      String       @unique
-  type      DiscountType
-  value     Int // percent, or rupees for FLAT
+  id         String       @id @default(cuid())
+  code       String       @unique(map: "Coupon_code_key")
+  type       DiscountType
+  value      Int // percent, or rupees for FLAT
   /// text on the card, e.g. "Diwali offer" (empty = "Extra 10% off")
-  label     String?
-  maxUses   Int?
-  usedCount Int          @default(0)
-  validFrom DateTime?
-  validTo   DateTime?
-  active    Boolean      @default(true)
+  label      String?
+  maxUses    Int?
+  usedCount  Int          @default(0)
+  validFrom  DateTime?
+  validTo    DateTime?
+  active     Boolean      @default(true)
   /// shown on every course / every test series card (otherwise only on the ones picked below)
-  allCourses Boolean     @default(false)
-  allSeries  Boolean     @default(false)
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @default(now()) @updatedAt
+  allCourses Boolean      @default(false)
+  allSeries  Boolean      @default(false)
+  createdAt  DateTime     @default(now())
+  updatedAt  DateTime     @default(now()) @updatedAt
 
   orders  Order[]
   courses CouponCourse[]
   series  CouponSeries[]
+
+  @@map("coupon")
 }
 
 /// Courses a coupon is picked for (when it is not for all courses).
@@ -1289,11 +1385,12 @@ model CouponCourse {
   couponId String
   courseId String
 
-  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade)
-  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  coupon Coupon @relation(fields: [couponId], references: [id], onDelete: Cascade, map: "CouponCourse_couponId_fkey")
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade, map: "CouponCourse_courseId_fkey")
 
   @@id([couponId, courseId])
-  @@index([courseId])
+  @@index([courseId], map: "CouponCourse_courseId_idx")
+  @@map("couponcourse")
 }
 
 /// Test series a coupon is picked for (when it is not for all series).
@@ -1301,11 +1398,12 @@ model CouponSeries {
   couponId String
   seriesId String
 
-  coupon Coupon     @relation(fields: [couponId], references: [id], onDelete: Cascade)
-  series TestSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade)
+  coupon Coupon     @relation(fields: [couponId], references: [id], onDelete: Cascade, map: "CouponSeries_couponId_fkey")
+  series TestSeries @relation(fields: [seriesId], references: [id], onDelete: Cascade, map: "CouponSeries_seriesId_fkey")
 
   @@id([couponId, seriesId])
-  @@index([seriesId])
+  @@index([seriesId], map: "CouponSeries_seriesId_idx")
+  @@map("couponseries")
 }
 
 /// One purchase. Exactly one of seriesId / passId (CHECK constraint). Prices are copied here in paise,
@@ -1323,11 +1421,11 @@ model Order {
   taxPaise        Int         @default(0) // GST included in amountPaise
   amountPaise     Int // what the student pays (incl. GST)
   status          OrderStatus @default(CREATED)
-  providerOrderId String?     @unique // Razorpay order id
+  providerOrderId String?     @unique(map: "Order_providerOrderId_key") // Razorpay order id
   failureReason   String?     @db.VarChar(500)
 
   // invoice (GST)
-  invoiceNo    String? @unique // assigned when PAID
+  invoiceNo    String? @unique(map: "Order_invoiceNo_key") // assigned when PAID
   billingName  String?
   billingEmail String?
   billingState String? // place of supply: decides CGST+SGST vs IGST
@@ -1337,33 +1435,35 @@ model Order {
   updatedAt DateTime  @updatedAt
   paidAt    DateTime?
 
-  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  series      TestSeries?  @relation(fields: [seriesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  pass        Pass?        @relation(fields: [passId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  coupon      Coupon?      @relation(fields: [couponId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user        User         @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "Order_userId_fkey")
+  series      TestSeries?  @relation(fields: [seriesId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "Order_seriesId_fkey")
+  pass        Pass?        @relation(fields: [passId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "Order_passId_fkey")
+  coupon      Coupon?      @relation(fields: [couponId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "Order_couponId_fkey")
   payments    Payment[]
   enrollments Enrollment[]
 
-  @@index([userId])
-  @@index([seriesId])
-  @@index([passId])
-  @@index([couponId])
-  @@index([status, createdAt])
+  @@index([userId], map: "Order_userId_idx")
+  @@index([seriesId], map: "Order_seriesId_idx")
+  @@index([passId], map: "Order_passId_idx")
+  @@index([couponId], map: "Order_couponId_idx")
+  @@index([status, createdAt], map: "Order_status_createdAt_idx")
+  @@map("order")
 }
 
 model Payment {
   id                String   @id @default(cuid())
   orderId           String
   provider          String   @default("razorpay")
-  providerPaymentId String?  @unique
+  providerPaymentId String?  @unique(map: "Payment_providerPaymentId_key")
   amountPaise       Int
   status            String // captured | failed | refunded
   raw               Json? // provider payload
   createdAt         DateTime @default(now())
 
-  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict)
+  order Order @relation(fields: [orderId], references: [id], onDelete: Restrict, map: "Payment_orderId_fkey")
 
-  @@index([orderId])
+  @@index([orderId], map: "Payment_orderId_idx")
+  @@map("payment")
 }
 
 /// Every incoming payment webhook, stored before processing. The unique event id makes retries harmless:
@@ -1378,8 +1478,9 @@ model WebhookEvent {
   error       String?   @db.Text
   createdAt   DateTime  @default(now())
 
-  @@unique([provider, eventId])
-  @@index([processedAt])
+  @@unique([provider, eventId], map: "WebhookEvent_provider_eventId_key")
+  @@index([processedAt], map: "WebhookEvent_processedAt_idx")
+  @@map("webhookevent")
 }
 
 /// What a student can access (created when an order is PAID, or manually by an admin).
@@ -1390,7 +1491,7 @@ model Enrollment {
   productType  ProductType
   seriesId     String?
   passId       String?
-  orderId      String?          @unique
+  orderId      String?          @unique(map: "Enrollment_orderId_key")
   source       EnrollmentSource @default(PURCHASE)
   notes        String?          @db.VarChar(500)
   subjectScope Json? // optional string[] of permitted Subject ids
@@ -1399,15 +1500,16 @@ model Enrollment {
   revokedAt    DateTime?
   grantedById  String? // admin who granted it manually
 
-  user     User        @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  series   TestSeries? @relation(fields: [seriesId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  pass     Pass?       @relation(fields: [passId], references: [id], onDelete: Restrict, onUpdate: Restrict)
-  order    Order?      @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user     User        @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "Enrollment_userId_fkey")
+  series   TestSeries? @relation(fields: [seriesId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "Enrollment_seriesId_fkey")
+  pass     Pass?       @relation(fields: [passId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "Enrollment_passId_fkey")
+  order    Order?      @relation(fields: [orderId], references: [id], onDelete: Restrict, onUpdate: Restrict, map: "Enrollment_orderId_fkey")
   attempts Attempt[]
 
-  @@index([userId, expiresAt])
-  @@index([seriesId])
-  @@index([passId])
+  @@index([userId, expiresAt], map: "Enrollment_userId_expiresAt_idx")
+  @@index([seriesId], map: "Enrollment_seriesId_idx")
+  @@index([passId], map: "Enrollment_passId_idx")
+  @@map("enrollment")
 }
 
 // =====================================================================
@@ -1416,7 +1518,7 @@ model Enrollment {
 
 model Subject {
   id          String  @id @default(cuid())
-  slug        String  @unique
+  slug        String  @unique(map: "Subject_slug_key")
   name        String
   description String? @db.Text
   sort        Int     @default(0)
@@ -1427,7 +1529,12 @@ model Subject {
   questions        Question[]
   examMaps         ExamSubjectMap[]
   passEntitlements PassEntitlement[]
+<<<<<<< HEAD
   testSeries       TestSeries[]
+=======
+
+  @@map("subject")
+>>>>>>> 88799d36c07d116a9aac1c1a7ea595ee8ff3dee7
 }
 
 model Chapter {
@@ -1438,12 +1545,13 @@ model Chapter {
   sort      Int     @default(0)
   active    Boolean @default(true)
 
-  subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  subject   Subject    @relation(fields: [subjectId], references: [id], onDelete: Cascade, map: "Chapter_subjectId_fkey")
   topics    Topic[]
   questions Question[]
 
-  @@unique([subjectId, slug])
-  @@index([subjectId, sort])
+  @@unique([subjectId, slug], map: "Chapter_subjectId_slug_key")
+  @@index([subjectId, sort], map: "Chapter_subjectId_sort_idx")
+  @@map("chapter")
 }
 
 model Topic {
@@ -1454,12 +1562,13 @@ model Topic {
   sort      Int     @default(0)
   active    Boolean @default(true)
 
-  chapter   Chapter    @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  chapter   Chapter    @relation(fields: [chapterId], references: [id], onDelete: Cascade, map: "Topic_chapterId_fkey")
   subtopics Subtopic[]
   questions Question[]
 
-  @@unique([chapterId, slug])
-  @@index([chapterId, sort])
+  @@unique([chapterId, slug], map: "Topic_chapterId_slug_key")
+  @@index([chapterId, sort], map: "Topic_chapterId_sort_idx")
+  @@map("topic")
 }
 
 model Subtopic {
@@ -1470,11 +1579,12 @@ model Subtopic {
   sort    Int     @default(0)
   active  Boolean @default(true)
 
-  topic     Topic      @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  topic     Topic      @relation(fields: [topicId], references: [id], onDelete: Cascade, map: "Subtopic_topicId_fkey")
   questions Question[]
 
-  @@unique([topicId, slug])
-  @@index([topicId, sort])
+  @@unique([topicId, slug], map: "Subtopic_topicId_slug_key")
+  @@index([topicId, sort], map: "Subtopic_topicId_sort_idx")
+  @@map("subtopic")
 }
 
 model ExamSubjectMap {
@@ -1483,11 +1593,12 @@ model ExamSubjectMap {
   stageName String?
   sort      Int     @default(0)
 
-  exam    Exam    @relation(fields: [examId], references: [id], onDelete: Cascade)
-  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  exam    Exam    @relation(fields: [examId], references: [id], onDelete: Cascade, map: "ExamSubjectMap_examId_fkey")
+  subject Subject @relation(fields: [subjectId], references: [id], onDelete: Cascade, map: "ExamSubjectMap_subjectId_fkey")
 
   @@id([examId, subjectId])
-  @@index([subjectId])
+  @@index([subjectId], map: "ExamSubjectMap_subjectId_idx")
+  @@map("examsubjectmap")
 }
 
 model PassEntitlement {
@@ -1498,17 +1609,18 @@ model PassEntitlement {
   seriesId   String?
   subjectId  String?
 
-  pass     Pass          @relation(fields: [passId], references: [id], onDelete: Cascade)
-  exam     Exam?         @relation(fields: [examId], references: [id], onDelete: Cascade)
-  category ExamCategory? @relation(fields: [categoryId], references: [id], onDelete: Cascade)
-  series   TestSeries?   @relation(fields: [seriesId], references: [id], onDelete: Cascade)
-  subject  Subject?      @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  pass     Pass          @relation(fields: [passId], references: [id], onDelete: Cascade, map: "PassEntitlement_passId_fkey")
+  exam     Exam?         @relation(fields: [examId], references: [id], onDelete: Cascade, map: "PassEntitlement_examId_fkey")
+  category ExamCategory? @relation(fields: [categoryId], references: [id], onDelete: Cascade, map: "PassEntitlement_categoryId_fkey")
+  series   TestSeries?   @relation(fields: [seriesId], references: [id], onDelete: Cascade, map: "PassEntitlement_seriesId_fkey")
+  subject  Subject?      @relation(fields: [subjectId], references: [id], onDelete: Cascade, map: "PassEntitlement_subjectId_fkey")
 
-  @@index([passId])
-  @@index([examId])
-  @@index([categoryId])
-  @@index([seriesId])
-  @@index([subjectId])
+  @@index([passId], map: "PassEntitlement_passId_idx")
+  @@index([examId], map: "PassEntitlement_examId_idx")
+  @@index([categoryId], map: "PassEntitlement_categoryId_idx")
+  @@index([seriesId], map: "PassEntitlement_seriesId_idx")
+  @@index([subjectId], map: "PassEntitlement_subjectId_idx")
+  @@map("passentitlement")
 }
 
 model QuestionPassage {
@@ -1520,6 +1632,8 @@ model QuestionPassage {
   updatedAt DateTime @updatedAt
 
   questions Question[]
+
+  @@map("questionpassage")
 }
 
 model Test {
@@ -1561,8 +1675,8 @@ model Test {
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @default(now()) @updatedAt
 
-  series         TestSeries?         @relation(fields: [seriesId], references: [id], onDelete: SetNull)
-  exam           Exam?               @relation(fields: [examId], references: [id], onDelete: SetNull)
+  series         TestSeries?         @relation(fields: [seriesId], references: [id], onDelete: SetNull, map: "Test_seriesId_fkey")
+  exam           Exam?               @relation(fields: [examId], references: [id], onDelete: SetNull, map: "Test_examId_fkey")
   sections       TestSection[]
   questions      TestQuestion[]
   versions       TestVersion[]
@@ -1572,8 +1686,9 @@ model Test {
   typingPassages TypingPassage[]
   typingAttempts TypingAttempt[]
 
-  @@index([seriesId, sort])
-  @@index([examId, status])
+  @@index([seriesId, sort], map: "Test_seriesId_sort_idx")
+  @@index([examId, status], map: "Test_examId_status_idx")
+  @@map("test")
 }
 
 model TestVersion {
@@ -1586,11 +1701,12 @@ model TestVersion {
   publishedById     String?
   createdAt         DateTime @default(now())
 
-  test     Test      @relation(fields: [testId], references: [id], onDelete: Cascade)
+  test     Test      @relation(fields: [testId], references: [id], onDelete: Cascade, map: "TestVersion_testId_fkey")
   attempts Attempt[]
 
-  @@unique([testId, versionNumber])
-  @@index([testId])
+  @@unique([testId, versionNumber], map: "TestVersion_testId_versionNumber_key")
+  @@index([testId], map: "TestVersion_testId_idx")
+  @@map("testversion")
 }
 
 model TestSection {
@@ -1607,18 +1723,19 @@ model TestSection {
   instructions       String?  @db.Text
   sort               Int      @default(0)
 
-  test      Test           @relation(fields: [testId], references: [id], onDelete: Cascade)
-  subject   Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull)
+  test      Test           @relation(fields: [testId], references: [id], onDelete: Cascade, map: "TestSection_testId_fkey")
+  subject   Subject?       @relation(fields: [subjectId], references: [id], onDelete: SetNull, map: "TestSection_subjectId_fkey")
   questions TestQuestion[]
 
-  @@index([testId])
-  @@index([subjectId])
+  @@index([testId], map: "TestSection_testId_idx")
+  @@index([subjectId], map: "TestSection_subjectId_idx")
+  @@map("testsection")
 }
 
 /// Reusable question bank. body/explanation support legacy {"en","hi"} and schemaVersion:1 MultilingualContent JSON.
 model Question {
   id                   String         @id @default(cuid())
-  code                 String?        @unique
+  code                 String?        @unique(map: "Question_code_key")
   contentHash          String?
   type                 QuestionType   @default(MCQ_SINGLE)
   body                 Json
@@ -1652,11 +1769,11 @@ model Question {
   createdAt            DateTime       @default(now())
   updatedAt            DateTime       @default(now()) @updatedAt
 
-  subjectRef        Subject?           @relation(fields: [subjectId], references: [id], onDelete: SetNull)
-  chapterRef        Chapter?           @relation(fields: [chapterId], references: [id], onDelete: SetNull)
-  topicRef          Topic?             @relation(fields: [topicId], references: [id], onDelete: SetNull)
-  subtopicRef       Subtopic?          @relation(fields: [subtopicId], references: [id], onDelete: SetNull)
-  passage           QuestionPassage?   @relation(fields: [passageId], references: [id], onDelete: SetNull)
+  subjectRef        Subject?           @relation(fields: [subjectId], references: [id], onDelete: SetNull, map: "Question_subjectId_fkey")
+  chapterRef        Chapter?           @relation(fields: [chapterId], references: [id], onDelete: SetNull, map: "Question_chapterId_fkey")
+  topicRef          Topic?             @relation(fields: [topicId], references: [id], onDelete: SetNull, map: "Question_topicId_fkey")
+  subtopicRef       Subtopic?          @relation(fields: [subtopicId], references: [id], onDelete: SetNull, map: "Question_subtopicId_fkey")
+  passage           QuestionPassage?   @relation(fields: [passageId], references: [id], onDelete: SetNull, map: "Question_passageId_fkey")
   options           QuestionOption[]
   examMaps          QuestionExamMap[]
   inTests           TestQuestion[]
@@ -1666,11 +1783,12 @@ model Question {
   reports           QuestionReport[]
   manualEvaluations ManualEvaluation[]
 
-  @@index([subject, topic])
-  @@index([contentHash])
-  @@index([subjectId, chapterId, topicId])
-  @@index([status, difficulty])
-  @@index([passageId])
+  @@index([subject, topic], map: "Question_subject_topic_idx")
+  @@index([contentHash], map: "Question_contentHash_idx")
+  @@index([subjectId, chapterId, topicId], map: "Question_subjectId_chapterId_topicId_idx")
+  @@index([status, difficulty], map: "Question_status_difficulty_idx")
+  @@index([passageId], map: "Question_passageId_idx")
+  @@map("question")
 }
 
 model QuestionExamMap {
@@ -1678,11 +1796,12 @@ model QuestionExamMap {
   examId     String
   stageName  String?
 
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
-  exam     Exam     @relation(fields: [examId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade, map: "QuestionExamMap_questionId_fkey")
+  exam     Exam     @relation(fields: [examId], references: [id], onDelete: Cascade, map: "QuestionExamMap_examId_fkey")
 
   @@id([questionId, examId])
-  @@index([examId])
+  @@index([examId], map: "QuestionExamMap_examId_idx")
+  @@map("questionexammap")
 }
 
 model QuestionOption {
@@ -1693,9 +1812,10 @@ model QuestionOption {
   isCorrect  Boolean @default(false)
   sort       Int     @default(0)
 
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade, map: "QuestionOption_questionId_fkey")
 
-  @@index([questionId])
+  @@index([questionId], map: "QuestionOption_questionId_idx")
+  @@map("questionoption")
 }
 
 model TestQuestion {
@@ -1709,13 +1829,14 @@ model TestQuestion {
   graceMarks    Decimal @default(0)
   sort          Int     @default(0)
 
-  test     Test         @relation(fields: [testId], references: [id], onDelete: Cascade)
-  question Question     @relation(fields: [questionId], references: [id])
-  section  TestSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  test     Test         @relation(fields: [testId], references: [id], onDelete: Cascade, map: "TestQuestion_testId_fkey")
+  question Question     @relation(fields: [questionId], references: [id], map: "TestQuestion_questionId_fkey")
+  section  TestSection? @relation(fields: [sectionId], references: [id], onDelete: SetNull, map: "TestQuestion_sectionId_fkey")
 
   @@id([testId, questionId])
-  @@index([questionId])
-  @@index([sectionId])
+  @@index([questionId], map: "TestQuestion_questionId_idx")
+  @@index([sectionId], map: "TestQuestion_sectionId_idx")
+  @@map("testquestion")
 }
 
 model Attempt {
@@ -1742,21 +1863,22 @@ model Attempt {
   invalidationReason String?       @db.VarChar(500)
   summary            Json? // accuracy, rank, section-wise scores (computed on submit)
 
-  user              User                    @relation(fields: [userId], references: [id])
-  test              Test                    @relation(fields: [testId], references: [id])
-  testVersion       TestVersion?            @relation(fields: [testVersionId], references: [id], onDelete: SetNull)
-  enrollment        Enrollment?             @relation(fields: [enrollmentId], references: [id], onDelete: SetNull)
+  user              User                    @relation(fields: [userId], references: [id], map: "Attempt_userId_fkey")
+  test              Test                    @relation(fields: [testId], references: [id], map: "Attempt_testId_fkey")
+  testVersion       TestVersion?            @relation(fields: [testVersionId], references: [id], onDelete: SetNull, map: "Attempt_testVersionId_fkey")
+  enrollment        Enrollment?             @relation(fields: [enrollmentId], references: [id], onDelete: SetNull, map: "Attempt_enrollmentId_fkey")
   answers           AttemptAnswer[]
   questions         AttemptQuestion[]
   sections          AttemptSection[]
   integrityEvents   AttemptIntegrityEvent[]
   manualEvaluations ManualEvaluation[]
 
-  @@index([userId, testId])
-  @@index([testId])
-  @@index([testVersionId, status])
-  @@index([enrollmentId])
-  @@index([expiresAt, status])
+  @@index([userId, testId], map: "Attempt_userId_testId_idx")
+  @@index([testId], map: "Attempt_testId_idx")
+  @@index([testVersionId, status], map: "Attempt_testVersionId_status_idx")
+  @@index([enrollmentId], map: "Attempt_enrollmentId_idx")
+  @@index([expiresAt, status], map: "Attempt_expiresAt_status_idx")
+  @@map("attempt")
 }
 
 model AttemptQuestion {
@@ -1771,12 +1893,13 @@ model AttemptQuestion {
   questionSnapshot  Json // frozen bilingual question + shuffled options (no answer keys)
   answerKeySnapshot Json // frozen correct option ids / numeric / matching key (server-only)
 
-  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
-  question Question @relation(fields: [questionId], references: [id])
+  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade, map: "AttemptQuestion_attemptId_fkey")
+  question Question @relation(fields: [questionId], references: [id], map: "AttemptQuestion_questionId_fkey")
 
-  @@unique([attemptId, questionId])
-  @@index([attemptId, order])
-  @@index([questionId])
+  @@unique([attemptId, questionId], map: "AttemptQuestion_attemptId_questionId_key")
+  @@index([attemptId, order], map: "AttemptQuestion_attemptId_order_idx")
+  @@index([questionId], map: "AttemptQuestion_questionId_idx")
+  @@map("attemptquestion")
 }
 
 model AttemptSection {
@@ -1791,10 +1914,11 @@ model AttemptSection {
   isLocked        Boolean   @default(false)
   sort            Int       @default(0)
 
-  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade, map: "AttemptSection_attemptId_fkey")
 
-  @@unique([attemptId, sectionKey])
-  @@index([attemptId, sort])
+  @@unique([attemptId, sectionKey], map: "AttemptSection_attemptId_sectionKey_key")
+  @@index([attemptId, sort], map: "AttemptSection_attemptId_sort_idx")
+  @@map("attemptsection")
 }
 
 model AttemptAnswer {
@@ -1809,11 +1933,12 @@ model AttemptAnswer {
   isCorrect    Boolean?
   updatedAt    DateTime          @default(now()) @updatedAt
 
-  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
-  question Question @relation(fields: [questionId], references: [id])
+  attempt  Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade, map: "AttemptAnswer_attemptId_fkey")
+  question Question @relation(fields: [questionId], references: [id], map: "AttemptAnswer_questionId_fkey")
 
   @@id([attemptId, questionId])
-  @@index([questionId])
+  @@index([questionId], map: "AttemptAnswer_questionId_idx")
+  @@map("attemptanswer")
 }
 
 model AttemptIntegrityEvent {
@@ -1823,9 +1948,10 @@ model AttemptIntegrityEvent {
   metadata  Json?
   createdAt DateTime @default(now())
 
-  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade)
+  attempt Attempt @relation(fields: [attemptId], references: [id], onDelete: Cascade, map: "AttemptIntegrityEvent_attemptId_fkey")
 
-  @@index([attemptId, createdAt])
+  @@index([attemptId, createdAt], map: "AttemptIntegrityEvent_attemptId_createdAt_idx")
+  @@map("attemptintegrityevent")
 }
 
 model ManualEvaluation {
@@ -1840,12 +1966,13 @@ model ManualEvaluation {
   evaluatedAt  DateTime?
   updatedAt    DateTime         @updatedAt
 
-  attempt   Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade)
-  question  Question @relation(fields: [questionId], references: [id])
-  evaluator User?    @relation(fields: [evaluatorId], references: [id], onDelete: SetNull)
+  attempt   Attempt  @relation(fields: [attemptId], references: [id], onDelete: Cascade, map: "ManualEvaluation_attemptId_fkey")
+  question  Question @relation(fields: [questionId], references: [id], map: "ManualEvaluation_questionId_fkey")
+  evaluator User?    @relation(fields: [evaluatorId], references: [id], onDelete: SetNull, map: "ManualEvaluation_evaluatorId_fkey")
 
-  @@unique([attemptId, questionId])
-  @@index([status, evaluatorId])
+  @@unique([attemptId, questionId], map: "ManualEvaluation_attemptId_questionId_key")
+  @@index([status, evaluatorId], map: "ManualEvaluation_status_evaluatorId_idx")
+  @@map("manualevaluation")
 }
 
 model TypingPassage {
@@ -1865,11 +1992,12 @@ model TypingPassage {
   createdAt         DateTime             @default(now())
   updatedAt         DateTime             @updatedAt
 
-  test     Test?           @relation(fields: [testId], references: [id], onDelete: SetNull)
+  test     Test?           @relation(fields: [testId], references: [id], onDelete: SetNull, map: "TypingPassage_testId_fkey")
   attempts TypingAttempt[]
 
-  @@index([testId])
-  @@index([language, active])
+  @@index([testId], map: "TypingPassage_testId_idx")
+  @@index([language, active], map: "TypingPassage_language_active_idx")
+  @@map("typingpassage")
 }
 
 model TypingAttempt {
@@ -1891,12 +2019,13 @@ model TypingAttempt {
   qualified       Boolean  @default(false)
   createdAt       DateTime @default(now())
 
-  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  test    Test?         @relation(fields: [testId], references: [id], onDelete: SetNull)
-  passage TypingPassage @relation(fields: [passageId], references: [id], onDelete: Cascade)
+  user    User          @relation(fields: [userId], references: [id], onDelete: Cascade, map: "TypingAttempt_userId_fkey")
+  test    Test?         @relation(fields: [testId], references: [id], onDelete: SetNull, map: "TypingAttempt_testId_fkey")
+  passage TypingPassage @relation(fields: [passageId], references: [id], onDelete: Cascade, map: "TypingAttempt_passageId_fkey")
 
-  @@index([userId, createdAt])
-  @@index([testId])
+  @@index([userId, createdAt], map: "TypingAttempt_userId_createdAt_idx")
+  @@index([testId], map: "TypingAttempt_testId_idx")
+  @@map("typingattempt")
 }
 
 model QuestionBookmark {
@@ -1906,11 +2035,12 @@ model QuestionBookmark {
   note       String?  @db.VarChar(500)
   createdAt  DateTime @default(now())
 
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "QuestionBookmark_userId_fkey")
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade, map: "QuestionBookmark_questionId_fkey")
 
-  @@unique([userId, questionId])
-  @@index([questionId])
+  @@unique([userId, questionId], map: "QuestionBookmark_userId_questionId_key")
+  @@index([questionId], map: "QuestionBookmark_questionId_idx")
+  @@map("questionbookmark")
 }
 
 model QuestionReport {
@@ -1925,11 +2055,12 @@ model QuestionReport {
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
 
-  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade, map: "QuestionReport_userId_fkey")
+  question Question @relation(fields: [questionId], references: [id], onDelete: Cascade, map: "QuestionReport_questionId_fkey")
 
-  @@index([status, createdAt])
-  @@index([questionId])
+  @@index([status, createdAt], map: "QuestionReport_status_createdAt_idx")
+  @@index([questionId], map: "QuestionReport_questionId_idx")
+  @@map("questionreport")
 }
 
 model QuestionImportBatch {
@@ -1943,9 +2074,10 @@ model QuestionImportBatch {
   errors       Json?
   createdAt    DateTime @default(now())
 
-  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  uploadedBy User? @relation(fields: [uploadedById], references: [id], onDelete: SetNull, map: "QuestionImportBatch_uploadedById_fkey")
 
-  @@index([uploadedById, createdAt])
+  @@index([uploadedById, createdAt], map: "QuestionImportBatch_uploadedById_createdAt_idx")
+  @@map("questionimportbatch")
 }
 
 model Notification {
@@ -1958,9 +2090,10 @@ model Notification {
   readAt    DateTime?
   createdAt DateTime  @default(now())
 
-  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade, map: "Notification_userId_fkey")
 
-  @@index([userId, readAt, createdAt])
+  @@index([userId, readAt, createdAt], map: "Notification_userId_readAt_createdAt_idx")
+  @@map("notification")
 }
 
 // =====================================================================
@@ -1970,7 +2103,7 @@ model Notification {
 /// Admin upload library (images, posters, logos, PDFs). Files live in S3/R2; this row is the catalogue.
 model MediaAsset {
   id           String   @id @default(cuid())
-  key          String   @unique @db.VarChar(512) // storage key
+  key          String   @unique(map: "MediaAsset_key_key") @db.VarChar(512) // storage key
   /// which driver holds the file ("local" | "cloudinary"), so switching STORAGE_DRIVER keeps older files deletable
   storage      String   @default("local") @db.VarChar(20)
   url          String   @db.Text
@@ -1983,7 +2116,8 @@ model MediaAsset {
   uploadedById String?
   createdAt    DateTime @default(now())
 
-  @@index([folder])
+  @@index([folder], map: "MediaAsset_folder_idx")
+  @@map("mediaasset")
 }
 
 /// Who changed what (every admin write).
@@ -1997,8 +2131,9 @@ model AuditLog {
   ip         String?  @db.VarChar(45)
   createdAt  DateTime @default(now())
 
-  @@index([entityType, entityId])
-  @@index([actorId, createdAt])
+  @@index([entityType, entityId], map: "AuditLog_entityType_entityId_idx")
+  @@index([actorId, createdAt], map: "AuditLog_actorId_createdAt_idx")
+  @@map("auditlog")
 }
 
 /// Snapshot before each save of big content (exam hub, home section) so the admin can undo.
@@ -2010,7 +2145,8 @@ model ContentRevision {
   createdById String?
   createdAt   DateTime @default(now())
 
-  @@index([entityType, entityId, createdAt])
+  @@index([entityType, entityId, createdAt], map: "ContentRevision_entityType_entityId_createdAt_idx")
+  @@map("contentrevision")
 }
 
 model SlugRedirect {
@@ -2020,7 +2156,8 @@ model SlugRedirect {
   newSlug    String
   createdAt  DateTime @default(now())
 
-  @@unique([entityType, oldSlug])
+  @@unique([entityType, oldSlug], map: "SlugRedirect_entityType_oldSlug_key")
+  @@map("slugredirect")
 }
 
 // =====================================================================
@@ -2069,14 +2206,15 @@ model CustomFieldDef {
   deprecated Boolean   @default(false) // hide instead of delete, data is kept
   createdAt  DateTime  @default(now())
 
-  @@unique([entityType, key])
+  @@unique([entityType, key], map: "CustomFieldDef_entityType_key_key")
+  @@map("customfielddef")
 }
 
 /// A reusable section TYPE the admin designs: e.g. "Salary & Perks" or "Cut-offs".
 /// `fields` describes the form (same field kinds as CustomFieldDef); `layout` picks one of the generic frontend renderers.
 model BlockType {
   id      String  @id @default(cuid())
-  key     String  @unique // "salary-table"
+  key     String  @unique(map: "BlockType_key_key") // "salary-table"
   label   String
   layout  String // RICH_TEXT | LIST | CARDS | TABLE | ACCORDION | LINK_LIST | KEY_VALUE | STATS | IMAGE_TEXT | VIDEO
   fields  Json // [{key,label,type,options,required}]
@@ -2084,6 +2222,8 @@ model BlockType {
   active  Boolean @default(true)
 
   blocks ContentBlock[]
+
+  @@map("blocktype")
 }
 
 /// A section the admin adds to a specific exam / class / series / page (e.g. "Salary" on SBI PO).
@@ -2101,16 +2241,17 @@ model ContentBlock {
   publishAt    DateTime?
   updatedAt    DateTime   @updatedAt
 
-  blockType BlockType @relation(fields: [blockTypeKey], references: [key])
+  blockType BlockType @relation(fields: [blockTypeKey], references: [key], map: "ContentBlock_blockTypeKey_fkey")
 
-  @@index([ownerType, ownerId, sort])
-  @@index([blockTypeKey])
+  @@index([ownerType, ownerId, sort], map: "ContentBlock_ownerType_ownerId_sort_idx")
+  @@index([blockTypeKey], map: "ContentBlock_blockTypeKey_idx")
+  @@map("contentblock")
 }
 
 /// A brand-new content type with its own fields: Results, Notifications, Toppers, Testimonials, Blog, Study material ...
 model Collection {
   id         String  @id @default(cuid())
-  key        String  @unique // "testimonials"
+  key        String  @unique(map: "Collection_key_key") // "testimonials"
   label      String
   fields     Json // field definitions for the entry form
   listLayout String? // renderer hint
@@ -2118,6 +2259,8 @@ model Collection {
   active     Boolean @default(true)
 
   entries CollectionEntry[]
+
+  @@map("collection")
 }
 
 model CollectionEntry {
@@ -2132,10 +2275,11 @@ model CollectionEntry {
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
 
-  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade)
+  collection Collection @relation(fields: [collectionId], references: [id], onDelete: Cascade, map: "CollectionEntry_collectionId_fkey")
 
-  @@unique([collectionId, slug])
-  @@index([collectionId, status, sort])
+  @@unique([collectionId, slug], map: "CollectionEntry_collectionId_slug_key")
+  @@index([collectionId, status, sort], map: "CollectionEntry_collectionId_status_sort_idx")
+  @@map("collectionentry")
 }
 
 /// Free-form site settings that do not need a column: feature flags, third-party IDs, extra labels, theme tokens.
@@ -2146,5 +2290,6 @@ model SettingEntry {
   value     Json
   updatedAt DateTime @updatedAt
 
-  @@unique([groupName, key])
+  @@unique([groupName, key], map: "SettingEntry_groupName_key_key")
+  @@map("settingentry")
 }
