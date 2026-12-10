@@ -918,30 +918,9 @@ model TestSeries {
   id                    String        @id @default(cuid())
   slug                  String        @unique(map: "TestSeries_slug_key") // used by /enroll/:slug
   /// "Redirect link": when set, clicks go to this URL instead of the page on this site
-<<<<<<< HEAD
-  redirectUrl     String?       @db.Text
-  examId          String?
-  classId         String?
-  subjectId       String?
-  title           String        @db.VarChar(500) // "SBI PO Complete Test Series"
-  subtitle        String?       @db.VarChar(500) // "Prelims + Mains"
-  stageTag        String? // "Tier 1 + Tier 2" chip on the card
-  languages       Json? // string[]: ["Hindi","English"]
-  validityMonths  Int           @default(12)
-  price           Int // rupees
-  mrp             Int // rupees
-  offerLabel      String? // "Limited-time offer"
-  posterUrl       String?       @db.Text
-  includes        Json? // string[]: bullet list
-  extraStats      Json? // class hubs: [{label,value}] e.g. "Chapter-wise tests: 150"
-  totalTests      Int           @default(0)
-  fullLengthTests Int           @default(0)
-  sectionalTests  Int           @default(0)
-  topicTests      Int           @default(0)
-  pyqTests        Int           @default(0)
-=======
   redirectUrl           String?       @db.Text
   examId                String?
+  subjectId             String?
   classId               String?
   title                 String        @db.VarChar(500) // "SBI PO Complete Test Series"
   subtitle              String?       @db.VarChar(500) // "Prelims + Mains"
@@ -959,7 +938,6 @@ model TestSeries {
   sectionalTests        Int           @default(0)
   topicTests            Int           @default(0)
   pyqTests              Int           @default(0)
->>>>>>> 88799d36c07d116a9aac1c1a7ea595ee8ff3dee7
   isPrimary             Boolean       @default(false)
   status                PublishStatus @default(DRAFT)
   defaultAttemptLimit   Int?
@@ -971,14 +949,9 @@ model TestSeries {
 
   // Deleting an exam/class cascades here; a series that has orders blocks that (Order.series is Restrict),
   // so sold products are archived, never deleted.
-<<<<<<< HEAD
-  exam             Exam?             @relation(fields: [examId], references: [id], onDelete: Cascade)
-  class            AcademicClass?    @relation(fields: [classId], references: [id], onDelete: Cascade)
-  subject          Subject?          @relation(fields: [subjectId], references: [id], onDelete: SetNull)
-=======
   exam             Exam?             @relation(fields: [examId], references: [id], onDelete: Cascade, map: "TestSeries_examId_fkey")
   class            AcademicClass?    @relation(fields: [classId], references: [id], onDelete: Cascade, map: "TestSeries_classId_fkey")
->>>>>>> 88799d36c07d116a9aac1c1a7ea595ee8ff3dee7
+  subject          Subject?          @relation(fields: [subjectId], references: [id], onDelete: SetNull)
   coupons          CouponSeries[]
   tabItems         SeriesTabItem[]
   tests            Test[]
@@ -986,17 +959,11 @@ model TestSeries {
   enrollments      Enrollment[]
   passEntitlements PassEntitlement[]
 
-<<<<<<< HEAD
-  @@index([examId, sort])
-  @@index([classId, sort])
-  @@index([subjectId, sort])
-  @@index([status])
-=======
   @@index([examId, sort], map: "TestSeries_examId_sort_idx")
   @@index([classId, sort], map: "TestSeries_classId_sort_idx")
   @@index([status], map: "TestSeries_status_idx")
+  @@index([subjectId, sort])
   @@map("testseries")
->>>>>>> 88799d36c07d116a9aac1c1a7ea595ee8ff3dee7
 }
 
 /// Course package (live / recorded classes) on an exam hub's Courses section.
@@ -1529,12 +1496,9 @@ model Subject {
   questions        Question[]
   examMaps         ExamSubjectMap[]
   passEntitlements PassEntitlement[]
-<<<<<<< HEAD
   testSeries       TestSeries[]
-=======
 
   @@map("subject")
->>>>>>> 88799d36c07d116a9aac1c1a7ea595ee8ff3dee7
 }
 
 model Chapter {
